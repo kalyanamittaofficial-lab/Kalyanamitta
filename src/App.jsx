@@ -37,6 +37,8 @@ const TeamManager = React.lazy(() => import('./pages/Admin/TeamManager'));
 const LiveBroadcastManager = React.lazy(() => import('./pages/Admin/LiveBroadcastManager'));
 const CommunityManager = React.lazy(() => import('./pages/Admin/CommunityManager'));
 const AnumodanaManager = React.lazy(() => import('./pages/Admin/AnumodanaManager'));
+const SakachchaScheduleManager = React.lazy(() => import('./pages/Admin/SakachchaScheduleManager'));
+const DharmaSakachchaHub = React.lazy(() => import('./pages/DharmaSakachchaHub'));
 const AnumodanaWebView = React.lazy(() => import('./pages/AnumodanaWebView'));
 
 function ProtectedRoute({ children }) {
@@ -85,6 +87,7 @@ function App() {
             <Route path="notices" element={<NoticeManager />} />
             <Route path="community" element={<CommunityManager />} />
             <Route path="anumodana" element={<AnumodanaManager />} />
+            <Route path="sakachcha" element={<SakachchaScheduleManager />} />
             <Route path="team" element={<TeamManager />} />
             <Route path="live" element={<LiveBroadcastManager />} />
           </Route>
@@ -136,7 +139,9 @@ function App() {
           {/* Under Development / Coming Soon Pages */}
           <Route path="layman" element={<ComingSoon />} />
           <Route path="wellness" element={<ComingSoon />} />
-          <Route path="discussions" element={<ComingSoon />} />
+          <Route path="discussions" element={<DharmaSakachchaHub />} />
+          <Route path="sakachcha" element={<DharmaSakachchaHub />} />
+          <Route path="sakachcha/:programId" element={<DharmaSakachchaHub />} />
           <Route path="pali" element={<ComingSoon />} />
           <Route path="sutta" element={<ComingSoon />} />
           <Route path="pdf-books" element={<ComingSoon />} />

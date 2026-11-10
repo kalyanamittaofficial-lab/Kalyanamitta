@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../utils/supabase';
-import { Radio, Save, Clock, Video, User, FileText, AlignLeft, CheckCircle, AlertCircle, Loader2, Eye, ExternalLink, Copy, Play, Pause } from 'lucide-react';
+import { Radio, Save, Clock, Video, User, FileText, AlignLeft, CheckCircle, AlertCircle, Loader2, Eye, ExternalLink, Copy, Play, Pause, PhoneCall } from 'lucide-react';
 import YouTube from 'react-youtube';
 
 const INITIAL_DATA = {
@@ -306,7 +307,19 @@ export default function LiveBroadcastManager() {
         </div>
 
         {/* Quick Actions */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <Link
+            to="/portal-ops/sakachcha"
+            style={{
+              display: 'flex', alignItems: 'center', gap: '8px',
+              background: 'rgba(37, 211, 102, 0.18)', border: '1px solid rgba(37, 211, 102, 0.4)',
+              color: '#25d366', padding: '10px 16px', borderRadius: '10px',
+              fontSize: '0.88rem', fontWeight: 700, textDecoration: 'none',
+            }}
+          >
+            <PhoneCall size={16} /> නිර්නාමික දහම් සාකච්ඡා & YouTube Scheduler
+          </Link>
+
           <button
             onClick={() => {
               const liveUrl = `${window.location.origin}/live`;

@@ -3,7 +3,7 @@ import { Outlet, Navigate, Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../utils/supabase';
 import {
   LayoutDashboard, BellRing, Users, LogOut, Radio,
-  ChevronRight, Loader2, Menu, X, MessageCircle, Award
+  ChevronRight, Loader2, Menu, X, MessageCircle, Award, PhoneCall
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -54,13 +54,14 @@ export default function AdminLayout() {
   if (!isAdmin) return <Navigate to="/portal-ops/login" replace />;
 
   const navItems = [
-    { name: 'Dashboard',      path: '/portal-ops',         icon: <LayoutDashboard size={18} />, exact: true },
-    { name: 'Live Broadcast', path: '/portal-ops/live',    icon: <Radio size={18} /> },
-    { name: 'Notices',        path: '/portal-ops/notices', icon: <BellRing size={18} /> },
-    { name: 'WhatsApp Community', path: '/portal-ops/community', icon: <MessageCircle size={18} /> },
-    { name: 'පුණ්‍යානුමෝදනා Cards', path: '/portal-ops/anumodana', icon: <Award size={18} /> },
+    { name: 'Dashboard', path: '/portal-ops', icon: <LayoutDashboard size={18} />, exact: true },
+    { name: 'දහම් සාකච්ඡා & Schedule', path: '/portal-ops/sakachcha', icon: <PhoneCall size={18} />, badge: 'NEW', color: '#25d366' },
+    { name: 'පුණ්‍යානුමෝදනා Cards', path: '/portal-ops/anumodana', icon: <Award size={18} />, color: '#d4af37' },
+    { name: 'WhatsApp Community', path: '/portal-ops/community', icon: <MessageCircle size={18} />, color: '#25d366' },
+    { name: 'Live Broadcast', path: '/portal-ops/live', icon: <Radio size={18} />, color: '#ef4444' },
+    { name: 'Notices', path: '/portal-ops/notices', icon: <BellRing size={18} />, color: '#f59e0b' },
     ...(userRole === 'superadmin'
-      ? [{ name: 'Team', path: '/portal-ops/team', icon: <Users size={18} /> }]
+      ? [{ name: 'Team', path: '/portal-ops/team', icon: <Users size={18} />, color: '#818cf8' }]
       : [])
   ];
 
@@ -117,10 +118,25 @@ export default function AdminLayout() {
               onMouseEnter={e => { if (!active) { e.currentTarget.style.background = 'rgba(255,255,255,0.05)'; e.currentTarget.style.color = '#ccc'; }}}
               onMouseLeave={e => { if (!active) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#888'; }}}
             >
-              <span style={{ color: active ? '#c0392b' : 'inherit', flexShrink: 0 }}>{item.icon}</span>
-              {!collapsed && item.name}
-              {active && !collapsed && (
-                <div style={{ marginLeft: 'auto', width: 6, height: 6, borderRadius: '50%', background: '#c0392b', flexShrink: 0 }} />
+              <span style={{ color: active ? (item.color || '#c0392b') : 'inherit', flexShrink: 0 }}>{item.icon}</span>
+              {!collapsed && (
+                <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</span>
+              )}
+              {item.badge && !collapsed && (
+                <span style={{
+                  fontSize: '0.62rem',
+                  fontWeight: 800,
+                  padding: '2px 6px',
+                  borderRadius: '10px',
+                  background: 'rgba(212, 175, 55, 0.2)',
+                  color: '#facc15',
+                  letterSpacing: '0.5px'
+                }}>
+                  {item.badge}
+                </span>
+              )}
+              {active && !collapsed && !item.badge && (
+                <div style={{ marginLeft: 'auto', width: 6, height: 6, borderRadius: '50%', background: item.color || '#c0392b', flexShrink: 0 }} />
               )}
             </Link>
           );
@@ -166,18 +182,21 @@ export default function AdminLayout() {
     }}>
 
       {/* ── Desktop Sidebar ── */}
-      <aside style={{
-        width: sidebarW,
-        flexShrink: 0,
-        background: '#111113',
-        borderRight: '1px solid rgba(255,255,255,0.06)',
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100vh',
-        transition: 'width 0.25s cubic-bezier(0.4,0,0.2,1)',
-        overflowY: 'auto',
-        overflowX: 'hidden',
-      }} className="admin-scroll">
+      <aside 
+        className="admin-desktop-sidebar admin-scroll"
+        style={{
+          width: sidebarW,
+          flexShrink: 0,
+          background: '#111113',
+          borderRight: '1px solid rgba(255,255,255,0.06)',
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100vh',
+          transition: 'width 0.25s cubic-bezier(0.4,0,0.2,1)',
+          overflowY: 'auto',
+          overflowX: 'hidden',
+        }}
+      >
         <SidebarContent />
       </aside>
 
@@ -189,7 +208,7 @@ export default function AdminLayout() {
             style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 998 }}
           />
           <aside style={{
-            position: 'fixed', top: 0, left: 0, height: '100vh', width: '240px',
+            position: 'fixed', top: 0, left: 0, height: '100vh', width: '250px',
             background: '#111113', borderRight: '1px solid rgba(255,255,255,0.06)',
             zIndex: 999, display: 'flex', flexDirection: 'column',
             overflowY: 'auto',
@@ -306,6 +325,7 @@ export default function AdminLayout() {
         }
 
         @media (max-width: 768px) {
+          .admin-desktop-sidebar { display: none !important; }
           .km-mobile-hamburger { display: flex !important; }
         }
       `}</style>

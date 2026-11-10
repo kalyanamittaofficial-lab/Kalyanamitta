@@ -28,7 +28,7 @@ const allNavItems = [
           { name: 'වැඩසටහන් හා දිනදසුන', path: '/notices' },
           { name: 'දහම් දේශනා', path: '/sermons' },
           { name: 'භාවනා මඟපෙන්වීම්', path: '/meditation' },
-          { name: 'දහම් සාකච්ඡා', path: '/discussions', isPlaceholder: true }
+          { name: 'දහම් සාකච්ඡා (Anonymous Call)', path: '/discussions' }
         ]
       },
       {
@@ -379,8 +379,9 @@ export default function Header() {
               {isDark ? <Sun size={22} /> : <Moon size={22} />}
             </button>
 
-            {/* Desktop Auth - Temporary Coming Soon */}
-            <div 
+            {/* Desktop Auth - Portal Ops / Admin Entry */}
+            <Link 
+              to="/portal-ops" 
               className="premium-desktop-nav" 
               style={{ 
                 display: 'flex', 
@@ -389,11 +390,14 @@ export default function Header() {
                 color: textMuted, 
                 fontWeight: 600, 
                 fontSize: '0.92rem',
-                cursor: 'default',
-                userSelect: 'none',
-                opacity: 0.85
+                textDecoration: 'none',
+                padding: '6px 12px',
+                borderRadius: '8px',
+                transition: 'all 0.2s ease',
               }}
-              title="පරිශීලක පිවිසුම ඉදිරියේදී සක්‍රිය වනු ඇත (Login Coming Soon)"
+              onMouseEnter={e => { e.currentTarget.style.color = 'var(--primary)'; e.currentTarget.style.background = 'rgba(140,21,21,0.06)'; }}
+              onMouseLeave={e => { e.currentTarget.style.color = textMuted; e.currentTarget.style.background = 'transparent'; }}
+              title="කල්‍යාණමිත්ත Admin Portal (Portal Ops)"
             >
               <span>Login</span>
               <span 
@@ -401,7 +405,7 @@ export default function Header() {
                   fontSize: '0.65rem',
                   fontWeight: '700',
                   padding: '2px 6px',
-                  borderRadius: '8px',
+                  borderRadius: '6px',
                   background: isDark ? 'rgba(212, 175, 55, 0.15)' : 'rgba(140, 21, 21, 0.08)',
                   color: isDark ? '#d4af37' : 'var(--primary)',
                   border: isDark ? '1px solid rgba(212, 175, 55, 0.3)' : '1px solid rgba(140, 21, 21, 0.2)',
@@ -409,9 +413,9 @@ export default function Header() {
                   textTransform: 'uppercase'
                 }}
               >
-                Soon
+                Admin
               </span>
-            </div>
+            </Link>
 
             <button 
               className="premium-mobile-toggle"
@@ -694,21 +698,21 @@ export default function Header() {
             
             {/* Mobile Auth Link - Temporarily Coming Soon */}
             <div style={{ padding: '32px 0' }}>
-              <div 
+              <Link 
+                to="/portal-ops"
+                onClick={() => setIsMenuOpen(false)}
                 style={{ 
                   display: 'flex', 
                   alignItems: 'center', 
                   justifyContent: 'space-between',
                   fontSize: '1.25rem', 
                   fontWeight: 700, 
-                  color: textMuted, 
+                  color: textColor, 
                   fontFamily: 'var(--font-sinhala)',
-                  cursor: 'default',
-                  userSelect: 'none',
-                  opacity: 0.85
+                  textDecoration: 'none'
                 }}
               >
-                <span>Login / පිවිසෙන්න</span>
+                <span>Portal Ops / පිවිසෙන්න</span>
                 <span 
                   style={{
                     fontSize: '0.72rem',
@@ -722,9 +726,9 @@ export default function Header() {
                     textTransform: 'uppercase'
                   }}
                 >
-                  Coming Soon
+                  Admin
                 </span>
-              </div>
+              </Link>
             </div>
           </motion.div>
         )}
