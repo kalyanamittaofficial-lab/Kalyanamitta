@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Menu, X, Sun, Moon, Radio, LogOut, User, FlaskConical } from 'lucide-react';
+import { Menu, X, Sun, Moon, Radio, LogOut, User } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../utils/supabase';
@@ -375,7 +375,7 @@ export default function Header() {
               </motion.div>
             </a>
 
-            {/* Kalyanamitta Lab Pill */}
+            {/* Kalyanamitta Lab Pill - temporarily hidden
             <Link
               to="/lab"
               style={{
@@ -406,6 +406,7 @@ export default function Header() {
               <FlaskConical size={14} />
               <span>Lab</span>
             </Link>
+            */}
 
             <button onClick={toggleTheme} style={{ background: 'none', border: 'none', color: textColor, cursor: 'pointer', opacity: 0.7, padding: 0, display: 'flex', transition: 'opacity 0.2s' }} onMouseEnter={e => e.currentTarget.style.opacity = 1} onMouseLeave={e => e.currentTarget.style.opacity = 0.7}>
               {isDark ? <Sun size={22} /> : <Moon size={22} />}
@@ -796,7 +797,7 @@ export default function Header() {
               </div>
             ))}
             
-            {/* Mobile Lab Link */}
+            {/* Mobile Lab Link - temporarily hidden
             <div style={{ padding: '16px 0 0 0' }}>
               <Link
                 to="/lab"
@@ -835,6 +836,7 @@ export default function Header() {
                 </span>
               </Link>
             </div>
+            */}
 
             {/* Mobile Auth Link */}
             <div style={{ padding: '20px 0 24px 0', borderTop: `1px solid ${borderColor}`, marginTop: '16px' }}>
