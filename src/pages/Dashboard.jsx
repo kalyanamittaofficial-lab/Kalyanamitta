@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../utils/supabase';
 import { User, Activity, BookOpen, ArrowRight, Edit2, Save, X } from 'lucide-react';
+import MemberIdCard from '../components/MemberIdCard/MemberIdCard';
 
 export default function Dashboard() {
   const navigate = useNavigate();
@@ -32,7 +33,7 @@ export default function Dashboard() {
           .from('profiles')
           .select('*')
           .eq('id', currentUser.id)
-          .single();
+          .maybeSingle();
         
         if (profileData) {
           if (profileData.status === 'pending_onboarding') {
@@ -41,6 +42,10 @@ export default function Dashboard() {
           }
           setProfile(profileData);
           setEditForm(profileData);
+        } else {
+          // If no profile exists yet for this Google/Auth user, redirect to onboarding
+          navigate('/onboarding');
+          return;
         }
 
       } catch (error) {
@@ -104,22 +109,24 @@ export default function Dashboard() {
           name={name}
           value={value || ''}
           onChange={handleEditChange}
-          style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--primary)', background: '#fff', fontSize: '1rem', fontFamily: 'var(--font-sinhala)' }}
+          style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--primary)', background: 'var(--bg-secondary)', color: 'var(--text-main)', fontSize: '1rem', fontFamily: 'var(--font-sinhala)' }}
         />
       ) : (
         <div style={{ 
           fontSize: '1.05rem', 
-          color: isReadOnly ? 'rgba(0,0,0,0.4)' : 'var(--text-main)', 
+          color: isReadOnly ? 'var(--text-muted)' : 'var(--text-main)', 
           fontFamily: 'var(--font-sinhala)', 
           fontWeight: isReadOnly ? '400' : '500',
           padding: '10px 0',
-          borderBottom: '1px solid rgba(0,0,0,0.05)'
+          borderBottom: '1px solid var(--glass-border)'
         }}>
           {value || '-'}
         </div>
       )}
     </div>
   );
+
+  const avatarUrl = user?.user_metadata?.avatar_url || user?.user_metadata?.picture || profile?.avatar_url;
 
   return (
     <div style={{ padding: '40px 24px', maxWidth: '1000px', margin: '0 auto', width: '100%', minHeight: 'calc(100vh - 100px)' }}>
@@ -134,15 +141,43 @@ export default function Dashboard() {
         </p>
       </div>
 
+      {/* 3D Digital Seeker ID Card Section */}
+      <div style={{ marginBottom: '44px', textAlign: 'center' }}>
+        <div style={{ marginBottom: '14px' }}>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--text-main)', margin: '0 0 4px 0', fontFamily: 'var(--font-serif)' }}>
+            ඔබේ නිල කල්‍යාණමිත්ත 3D සාමාජික හැඳුනුම්පත (Digital Seeker Pass)
+          </h2>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
+            Card එක මත cursor එක චලනය කර 3D tilt පරීක්ෂා කරන්න. බාගත කිරීමට හෝ Share කිරීමට පහත බොත්තම් භාවිත කරන්න.
+          </p>
+        </div>
+        <MemberIdCard user={user} profile={profile} />
+      </div>
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(350px, 1fr))', gap: '32px' }}>
         
         {/* Account Information Card */}
         <div className="glass-panel" style={{ padding: '40px', borderRadius: '24px', animation: 'fadeInUp 0.6s ease-out', borderTop: '4px solid var(--primary)', position: 'relative' }}>
           
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-            <h3 style={{ fontSize: '1.5rem', fontWeight: 'bold', fontFamily: 'var(--font-sinhala)', color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '12px' }}>
-              <User size={24} color="var(--primary)" /> ඔබගේ ගිණුමේ තොරතුරු
-            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+              {avatarUrl ? (
+                <img 
+                  src={avatarUrl} 
+                  alt="User Avatar" 
+                  referrerPolicy="no-referrer"
+                  style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--primary)' }} 
+                />
+              ) : (
+                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(140, 21, 21, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <User size={22} color="var(--primary)" />
+                </div>
+              )}
+              <h3 style={{ fontSize: '1.4rem', fontWeight: 'bold', fontFamily: 'var(--font-sinhala)', color: 'var(--text-main)', margin: 0 }}>
+                ඔබගේ ගිණුමේ තොරතුරු
+              </h3>
+            </div>
+
             {!isEditing ? (
               <button onClick={() => setIsEditing(true)} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontWeight: '600' }}>
                 <Edit2 size={16} /> Edit
@@ -196,23 +231,23 @@ export default function Dashboard() {
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               <div>
-                <span style={{ fontSize: '0.85rem', color: 'rgba(0,0,0,0.4)', fontFamily: 'var(--font-sinhala)', display: 'block', marginBottom: '8px' }}>නිවන් දකින්න ඇති උනන්දුව</span>
-                <div style={{ width: '100%', height: '8px', background: 'rgba(0,0,0,0.05)', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: `${profile?.spiritual_interest || 0}%`, height: '100%', background: 'rgba(140, 21, 21, 0.3)' }}></div>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontFamily: 'var(--font-sinhala)', display: 'block', marginBottom: '8px' }}>නිවන් දකින්න ඇති උනන්දුව</span>
+                <div style={{ width: '100%', height: '8px', background: 'var(--glass-border)', borderRadius: '4px', overflow: 'hidden' }}>
+                  <div style={{ width: `${profile?.spiritual_interest ?? profile?.interest_level ?? 0}%`, height: '100%', background: 'var(--primary)' }}></div>
                 </div>
               </div>
               
               <div>
-                <span style={{ fontSize: '0.85rem', color: 'rgba(0,0,0,0.4)', fontFamily: 'var(--font-sinhala)', display: 'block', marginBottom: '8px' }}>දැනට කරන කැපකිරීම</span>
-                <div style={{ width: '100%', height: '8px', background: 'rgba(0,0,0,0.05)', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: `${profile?.current_dedication || 0}%`, height: '100%', background: 'rgba(140, 21, 21, 0.3)' }}></div>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontFamily: 'var(--font-sinhala)', display: 'block', marginBottom: '8px' }}>දැනට කරන කැපකිරීම</span>
+                <div style={{ width: '100%', height: '8px', background: 'var(--glass-border)', borderRadius: '4px', overflow: 'hidden' }}>
+                  <div style={{ width: `${profile?.current_dedication || 0}%`, height: '100%', background: 'var(--primary)' }}></div>
                 </div>
               </div>
 
               <div>
-                <span style={{ fontSize: '0.85rem', color: 'rgba(0,0,0,0.4)', fontFamily: 'var(--font-sinhala)', display: 'block', marginBottom: '8px' }}>ඉදිරියට කිරීමට සූදානම් කැපකිරීම</span>
-                <div style={{ width: '100%', height: '8px', background: 'rgba(0,0,0,0.05)', borderRadius: '4px', overflow: 'hidden' }}>
-                  <div style={{ width: `${profile?.potential_dedication || 0}%`, height: '100%', background: 'rgba(140, 21, 21, 0.3)' }}></div>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontFamily: 'var(--font-sinhala)', display: 'block', marginBottom: '8px' }}>ඉදිරියට කිරීමට සූදානම් කැපකිරීම</span>
+                <div style={{ width: '100%', height: '8px', background: 'var(--glass-border)', borderRadius: '4px', overflow: 'hidden' }}>
+                  <div style={{ width: `${profile?.potential_dedication || 0}%`, height: '100%', background: 'var(--primary)' }}></div>
                 </div>
               </div>
             </div>
@@ -232,7 +267,7 @@ export default function Dashboard() {
                 key={idx}
                 onClick={() => navigate(item.path)}
                 style={{
-                  background: '#fff', border: '1px solid var(--glass-border)', borderRadius: '16px', padding: '20px',
+                  background: 'var(--bg-card)', border: '1px solid var(--glass-border)', borderRadius: '16px', padding: '20px',
                   display: 'flex', alignItems: 'center', gap: '20px', cursor: 'pointer', transition: 'all 0.3s ease',
                   boxShadow: '0 4px 15px rgba(0,0,0,0.02)'
                 }}
@@ -257,11 +292,11 @@ export default function Dashboard() {
         <button 
           onClick={async () => { await supabase.auth.signOut(); navigate('/login'); }}
           style={{ 
-            background: isHoveringLogout ? '#fff1f2' : 'transparent', 
-            border: `1px solid ${isHoveringLogout ? '#fecdd3' : 'var(--glass-border)'}`, 
+            background: isHoveringLogout ? 'rgba(220, 38, 38, 0.12)' : 'transparent', 
+            border: `1px solid ${isHoveringLogout ? 'rgba(220, 38, 38, 0.35)' : 'var(--glass-border)'}`, 
             padding: '12px 32px', 
             borderRadius: '12px', 
-            color: isHoveringLogout ? '#be123c' : 'var(--text-muted)', 
+            color: isHoveringLogout ? 'var(--primary)' : 'var(--text-muted)', 
             fontFamily: 'var(--font-sinhala)', fontWeight: '500', cursor: 'pointer', transition: 'all 0.3s ease'
           }}
           onMouseEnter={() => setIsHoveringLogout(true)}

@@ -6,6 +6,7 @@
   
   --bg-main: #FFFFFF;
   --bg-secondary: #F8F9FA;
+  --bg-card: #FFFFFF;
   
   --text-main: #1C1D1E;
   --text-muted: #6C757D;
@@ -18,13 +19,14 @@
   
   --hover-overlay: rgba(0, 0, 0, 0.04);
   
-  --font-sinhala: 'Noto Sans Sinhala', sans-serif;
+  --font-sinhala: 'Plus Jakarta Sans', 'Abhaya Libre', 'Noto Sans Sinhala', sans-serif;
   --font-serif: 'Abhaya Libre', 'Georgia', serif;
 }
 
 [data-theme='dark'] {
   --bg-main: #1C1917; /* Warm dark stone */
   --bg-secondary: #292524;
+  --bg-card: #24201D;
   
   --text-main: #F5F5F4;
   --text-muted: #A8A29E;
@@ -39,6 +41,17 @@
   --primary: #B32424; /* Slightly brighter red for dark mode contrast */
   --primary-hover: #CC2929;
   --accent-gold: #D4AF37; 
+}
+
+[data-theme='dark'] input,
+[data-theme='dark'] select,
+[data-theme='dark'] textarea {
+  color-scheme: dark;
+}
+
+[data-theme='dark'] select option {
+  background-color: var(--bg-card);
+  color: var(--text-main);
 }
 
 * {

@@ -1,13 +1,26 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { supabase } from '../utils/supabase';
+import { signInWithGoogle, resolvePostAuthRoute } from '../utils/auth';
 
 export default function Register() {
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [step, setStep] = useState(1);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    let isMounted = true;
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (session?.user && isMounted) {
+        const dest = await resolvePostAuthRoute(session.user.id);
+        if (isMounted) navigate(dest, { replace: true });
+      }
+    });
+    return () => { isMounted = false; };
+  }, [navigate]);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -33,6 +46,19 @@ export default function Register() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleGoogleSignup = async () => {
+    setIsGoogleLoading(true);
+    setError('');
+
+    try {
+      const { error: googleError } = await signInWithGoogle();
+      if (googleError) throw googleError;
+    } catch (err) {
+      setError(err.message || 'Google හරහා ලියාපදිංචි වීමේදී දෝෂයක් ඇති විය.');
+      setIsGoogleLoading(false);
+    }
+  };
+
   const handleNext = (e) => {
     e.preventDefault();
     if (!formData.email || !formData.password || !formData.name || !formData.mobile || !formData.state || !formData.dob || !formData.maritalStatus || !formData.education) {
@@ -53,14 +79,17 @@ export default function Register() {
     setError('');
 
     try {
+      const finalCountry = formData.country === 'Other' ? formData.otherCountry : formData.country;
+
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: formData.email,
         password: formData.password,
         options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback`,
           data: {
             full_name: formData.name,
             mobile: formData.mobile,
-            country: formData.country === 'Other' ? formData.otherCountry : formData.country,
+            country: finalCountry,
             state: formData.state,
             language: formData.language,
             dob: formData.dob,
@@ -76,9 +105,32 @@ export default function Register() {
 
       if (signUpError) throw signUpError;
       
-      // If email confirmation is required, there won't be a session.
+      // If email confirmation is disabled, a session is returned immediately.
       if (data.session) {
-        navigate('/dashboard');
+        // Ensure profile is active with a Kalyanamitta ID even if the DB trigger is older
+        const { data: existingProfile } = await supabase
+          .from('profiles')
+          .select('status')
+          .eq('id', data.session.user.id)
+          .maybeSingle();
+
+        if (!existingProfile || existingProfile.status !== 'active') {
+          await supabase.rpc('complete_onboarding', {
+            p_name: formData.name,
+            p_mobile: formData.mobile,
+            p_country: finalCountry,
+            p_state: formData.state,
+            p_language: formData.language,
+            p_dob: formData.dob,
+            p_marital: formData.maritalStatus,
+            p_family: formData.familyDetails,
+            p_education: formData.education,
+            p_interest: parseInt(formData.interest),
+            p_current: parseInt(formData.currentDedication),
+            p_potential: parseInt(formData.potentialDedication)
+          });
+        }
+        navigate('/dashboard', { replace: true });
       } else {
         setSuccess('ගිණුම සෑදීම සාර්ථකයි! කරුණාකර ඔබගේ විද්‍යුත් තැපෑල (Email) පරීක්ෂා කර ගිණුම සක්‍රිය කරන්න.');
       }
@@ -106,6 +158,7 @@ export default function Register() {
 
   const getSelectStyle = () => ({
     ...getInputStyle(false),
+    backgroundColor: 'var(--bg-main)',
     cursor: 'pointer'
   });
 
@@ -200,7 +253,7 @@ export default function Register() {
             height: 20px;
             width: 20px;
             border-radius: 50%;
-            background: #8b1818;
+            background: var(--primary);
             cursor: pointer;
             margin-top: -8px;
             box-shadow: 0 2px 6px rgba(139,24,24,0.4);
@@ -209,7 +262,7 @@ export default function Register() {
             width: 100%;
             height: 4px;
             cursor: pointer;
-            background: #e5e7eb;
+            background: var(--glass-border);
             border-radius: 2px;
           }
         `}
@@ -237,7 +290,7 @@ export default function Register() {
       <div style={rightPaneStyle} className="right-pane">
         <div style={formContainerStyle}>
           
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '40px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
             <h2 style={{ fontSize: '2rem', color: 'var(--text-main)', fontFamily: 'var(--font-serif)', fontWeight: '700', margin: 0 }}>
               Create Account
             </h2>
@@ -247,9 +300,40 @@ export default function Register() {
           </div>
 
           {error && (
-            <div style={{ padding: '16px', backgroundColor: '#fef2f2', color: '#991b1b', borderRadius: '8px', marginBottom: '32px', fontSize: '0.9rem', border: '1px solid #fecaca' }}>
+            <div style={{ padding: '16px', backgroundColor: 'rgba(220, 38, 38, 0.12)', color: 'var(--primary)', borderRadius: '8px', marginBottom: '32px', fontSize: '0.9rem', border: '1px solid rgba(220, 38, 38, 0.35)' }}>
               {error}
             </div>
+          )}
+
+          {step === 1 && (
+            <>
+              {/* Fast Google Registration Option */}
+              <button onClick={handleGoogleSignup} disabled={isLoading || isGoogleLoading} type="button"
+                style={{
+                  display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'center', gap: '12px',
+                  borderRadius: '8px', backgroundColor: 'transparent', padding: '14px', fontSize: '1rem', fontFamily: 'var(--font-sinhala), sans-serif',
+                  fontWeight: '500', border: '1px solid var(--glass-border)', cursor: (isLoading || isGoogleLoading) ? 'not-allowed' : 'pointer',
+                  color: 'var(--text-main)', transition: 'all 0.2s ease', opacity: isGoogleLoading ? 0.7 : 1,
+                  marginBottom: '24px'
+                }}
+                onMouseEnter={(e) => { if(!isLoading && !isGoogleLoading) e.currentTarget.style.backgroundColor = 'var(--glass-border)'; }}
+                onMouseLeave={(e) => { if(!isLoading && !isGoogleLoading) e.currentTarget.style.backgroundColor = 'transparent'; }}
+              >
+                <svg viewBox="0 0 24 24" style={{ height: '20px', width: '20px' }}>
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+                </svg>
+                {isGoogleLoading ? 'Google වෙත යොමු වෙමින් පවතී...' : 'Google හරහා ලියාපදිංචි වන්න'}
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '28px' }}>
+                <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--glass-border)' }}></div>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>හෝ විද්‍යුත් තැපෑලෙන්</span>
+                <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--glass-border)' }}></div>
+              </div>
+            </>
           )}
 
           {step === 1 ? (
@@ -280,22 +364,28 @@ export default function Register() {
                   <input id="name" autoComplete="name" type="text" name="name" value={formData.name} onChange={handleChange} required style={getInputStyle(focusedInput === 'name')} placeholder="e.g. Nimal Perera" onFocus={() => setFocusedInput('name')} onBlur={() => setFocusedInput(null)} />
               </div>
 
-              <div>
-                <label htmlFor="mobile" style={labelStyle}>Mobile Number *</label>
-                  <input id="mobile" autoComplete="tel" type="tel" name="mobile" value={formData.mobile} onChange={handleChange} required style={getInputStyle(focusedInput === 'mobile')} placeholder="+947XXXXXXXX" onFocus={() => setFocusedInput('mobile')} onBlur={() => setFocusedInput(null)} />
-              </div>
-
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+                <div>
+                  <label htmlFor="mobile" style={labelStyle}>Mobile Number *</label>
+                  <input id="mobile" autoComplete="tel" type="tel" name="mobile" value={formData.mobile} onChange={handleChange} required style={getInputStyle(focusedInput === 'mobile')} placeholder="+947XXXXXXXX" onFocus={() => setFocusedInput('mobile')} onBlur={() => setFocusedInput(null)} />
+                </div>
                 <div>
                   <label htmlFor="country" style={labelStyle}>Country *</label>
                   <select id="country" autoComplete="country" name="country" value={formData.country} onChange={handleChange} style={getSelectStyle()}>
                     <option value="Sri Lanka">Sri Lanka</option>
                     <option value="Australia">Australia</option>
-                    <option value="UK">United Kingdom</option>
-                    <option value="USA">United States</option>
+                    <option value="United Kingdom">United Kingdom</option>
+                    <option value="United States">United States</option>
+                    <option value="Canada">Canada</option>
+                    <option value="New Zealand">New Zealand</option>
+                    <option value="Italy">Italy</option>
+                    <option value="Japan">Japan</option>
                     <option value="Other">Other</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
                 <div>
                   <label htmlFor="state" style={labelStyle}>State / District *</label>
                   <input id="state" autoComplete="address-level1" type="text" name="state" value={formData.state} onChange={handleChange} required style={getInputStyle(focusedInput === 'state')} placeholder="e.g. Colombo" onFocus={() => setFocusedInput('state')} onBlur={() => setFocusedInput(null)} />
