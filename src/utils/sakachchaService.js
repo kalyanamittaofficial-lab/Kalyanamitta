@@ -4,7 +4,7 @@ const STORAGE_KEYS = {
   PROGRAMS: 'km_scheduled_programs_v1',
   ENROLLMENTS: 'km_program_enrollments_v1',
   WA_CONFIG: 'km_whatsapp_automation_config_v1',
-  QUESTIONS: 'km_sakachcha_questions_v1',
+  QUESTIONS: 'km_deshana_questions_v1',
 };
 
 // Extract 11-char YouTube Video ID from any YouTube URL or raw ID
@@ -17,15 +17,13 @@ export function extractYouTubeId(input) {
   return match ? match[1] : trimmed;
 }
 
-// Generate an anonymous spiritual nickname for Dharma Sakachcha callers
+// Generate a default display name if user leaves name blank during enrollment
 export function generateAnonymousName() {
   const prefixes = [
     'සදහම් මිතුරා',
     'කල්‍යාණ මිතුරා',
     'ධර්ම ගවේෂක',
     'උපාසක මිතුරා',
-    'මෙත් සිත් ඇත්තා',
-    'සතිමත් මිතුරා',
   ];
   const randomPrefix = prefixes[Math.floor(Math.random() * prefixes.length)];
   const randomNum = Math.floor(100 + Math.random() * 900);
@@ -35,7 +33,7 @@ export function generateAnonymousName() {
 // Normalize Sri Lankan or international phone number to 94XXXXXXXXX format
 export function normalizeWhatsAppPhone(phone) {
   if (!phone) return '';
-  const digits = phone.replace(/[^0-9]/g, '');
+  const digits = String(phone).replace(/[^0-9]/g, '');
   if (!digits) return '';
   if (digits.startsWith('0') && digits.length === 10) {
     return `94${digits.slice(1)}`;
@@ -46,38 +44,72 @@ export function normalizeWhatsAppPhone(phone) {
   return digits;
 }
 
+// Encode program metadata into a URL-safe base64 string so shared WhatsApp links work on any device
+export function encodeProgramToQuery(program) {
+  if (!program) return '';
+  try {
+    const minimal = {
+      i: program.id,
+      y: 'youtube_deshana',
+      t: program.title,
+      s: program.speaker_name,
+      d: program.description,
+      tm: program.scheduled_time,
+      du: program.duration_minutes,
+      v: program.youtube_video_id,
+      st: program.status,
+    };
+    return encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(minimal)))));
+  } catch {
+    return '';
+  }
+}
+
+export function decodeProgramFromQuery(encodedStr) {
+  if (!encodedStr) return null;
+  try {
+    const json = decodeURIComponent(escape(atob(decodeURIComponent(encodedStr))));
+    const m = JSON.parse(json);
+    if (!m || !m.i || !m.t) return null;
+    if (m.y === 'sakachcha') return null;
+    return {
+      id: m.i,
+      type: 'youtube_deshana',
+      title: m.t,
+      speaker_name: m.s || '',
+      description: m.d || '',
+      scheduled_time: m.tm || new Date().toISOString(),
+      duration_minutes: m.du || 60,
+      youtube_video_id: m.v || '',
+      youtube_url: m.v ? `https://www.youtube.com/watch?v=${m.v}` : '',
+      status: m.st || 'upcoming',
+      auto_time_unlock: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getShareableSessionUrl(program) {
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://kalyanamitta.lk';
+  const encoded = encodeProgramToQuery(program);
+  return encoded
+    ? `${origin}/deshana/${program.id}?p=${encoded}`
+    : `${origin}/deshana/${program.id}`;
+}
+
 const nowMs = Date.now();
 
 export const INITIAL_PROGRAMS = [
   {
-    id: 'km-sakachcha-live-01',
-    type: 'sakachcha', // 'sakachcha' | 'youtube_deshana'
-    call_mode: 'group', // 'group' | 'one_on_one'
-    title: 'සතිපට්ඨාන භාවනා සහ ගැටලු නිරාකරණ නිර්නාමික දහම් සාකච්ඡාව',
-    speaker_name: 'පූජ්‍ය කල්‍යාණමිත්ත ආරණ්‍යවාසී ස්වාමීන් වහන්සේ',
-    description:
-      'ඔබගේ පෞද්ගලික අනන්‍යතාවය හෝ දුරකථන අංකය හෙළි නොකර (100% Anonymous), නිර්නාමික නාමයකින් සම්බන්ධ වී භාවනා සහ දහම් ගැටලු සාකච්ඡා කළ හැකි සජීවී හඬ මණ්ඩපය.',
-    scheduled_time: new Date(nowMs + 1000 * 60 * 45).toISOString(), // 45 mins from now
-    duration_minutes: 90,
-    room_code: 'Kalyanamitta_Sakachcha_Room_01',
-    youtube_url: '',
-    youtube_video_id: '',
-    pdf_url: '',
-    status: 'live', // 'upcoming' | 'live' | 'completed'
-    auto_time_unlock: true,
-    created_at: new Date(nowMs - 1000 * 60 * 60 * 3).toISOString(),
-  },
-  {
     id: 'km-deshana-sched-02',
     type: 'youtube_deshana',
-    call_mode: 'group',
     title: 'ආර්ය අෂ්ටාංගික මාර්ගය සහ එදිනෙදා ජීවිතය — විශේෂ ධර්ම දේශනාව',
     speaker_name: 'පූජ්‍ය අගලකඩ සිරිසුමන නාහිමි',
     description:
-      'නියමිත වේලාවට ස්වයංක්‍රීයව ආරම්භ වන විශේෂ ධර්ම දේශනාව. කලින් ලියාපදිංචි වීමෙන් දේශනාව ආරම්භ වන විටම ඔබගේ WhatsApp වෙත සබැඳිය ලබාගත හැක.',
-    scheduled_time: new Date(nowMs + 1000 * 60 * 60 * 5).toISOString(), // 5 hours from now
+      'නියමිත වේලාවට ස්වයංක්‍රීයව ආරම්භ වන විශේෂ ධර්ම දේශනාව. කලින් ලියාපදිංචි වීමෙන් දේශනාව ආරම්භ වන විටම ඔබගේ WhatsApp වෙත ස්වයංක්‍රීයව සබැඳිය ලබාගත හැක.',
+    scheduled_time: new Date(nowMs + 1000 * 60 * 60 * 5).toISOString(),
     duration_minutes: 60,
-    room_code: '',
     youtube_url: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
     youtube_video_id: 'jfKfPfyJRdk',
     pdf_url: '',
@@ -85,62 +117,44 @@ export const INITIAL_PROGRAMS = [
     auto_time_unlock: true,
     created_at: new Date(nowMs - 1000 * 60 * 60 * 6).toISOString(),
   },
-  {
-    id: 'km-sakachcha-1on1-03',
-    type: 'sakachcha',
-    call_mode: 'one_on_one',
-    title: 'පෞද්ගලික මානසික සුවය සහ දහම් උපදේශනය (1-on-1 නිර්නාමික ඇමතුම)',
-    speaker_name: 'කල්‍යාණමිත්ත ධර්ම උපදේශක මණ්ඩලය',
-    description:
-      'ජීවිතයේ පෞද්ගලික ගැටලු සහ මානසික පීඩාවන් සඳහා දුරකථන අංකය සඟවා (Anonymous Voice Call) 1-ට-1 පෞද්ගලිකව සාකච්ඡා කිරීමට කලින් වේලාවක් වෙන්කර ගන්න.',
-    scheduled_time: new Date(nowMs + 1000 * 60 * 60 * 24).toISOString(), // Tomorrow
-    duration_minutes: 45,
-    room_code: 'Kalyanamitta_Private_Counsel_03',
-    youtube_url: '',
-    youtube_video_id: '',
-    pdf_url: '',
-    status: 'upcoming',
-    auto_time_unlock: true,
-    created_at: new Date(nowMs - 1000 * 60 * 60 * 12).toISOString(),
-  },
 ];
 
-export const INITIAL_ENROLLMENTS = [
-  {
-    id: 'enr-sample-1',
-    program_id: 'km-sakachcha-live-01',
-    nickname: 'සදහම් මිතුරා #204',
-    whatsapp_number: '0774567890',
-    question: 'භාවනා කරන විට සිතට එන අතීත සිතිවිලි පාලනය කරගන්නේ කෙසේද?',
-    reminder_sent: false,
-    created_at: new Date(nowMs - 1000 * 60 * 50).toISOString(),
-  },
-  {
-    id: 'enr-sample-2',
-    program_id: 'km-deshana-sched-02',
-    nickname: 'උපාසක මිතුරා #512',
-    whatsapp_number: '0712345678',
-    question: 'සම්මා ආජීවය නූතන රැකියා සමඟ ගළපාගන්නා ආකාරය පැහැදිලි කර දෙන්න.',
-    reminder_sent: false,
-    created_at: new Date(nowMs - 1000 * 60 * 30).toISOString(),
-  },
-];
-
-// Check if a program is currently active/unlocked based on status or scheduled time
+// Check if a scheduled program is currently active/unlocked based on status or scheduled time
 export function isProgramUnlocked(program) {
   if (!program) return false;
   if (program.status === 'live') return true;
   if (program.status === 'completed') return false;
-  if (program.auto_time_unlock && program.scheduled_time) {
+  if (program.auto_time_unlock !== false && program.scheduled_time) {
     const startMs = new Date(program.scheduled_time).getTime();
-    return Date.now() >= startMs;
+    const endMs = startMs + (program.duration_minutes || 120) * 60 * 1000;
+    return Date.now() >= startMs && Date.now() <= endMs;
   }
   return false;
 }
 
-// Fetch all scheduled programs (Supabase + localStorage fallback)
+// Check if live_broadcast row should be treated as live right now (either manual is_live OR scheduled time reached)
+export function isLiveBroadcastTimeActive(broadcastRow) {
+  if (!broadcastRow) return false;
+  if (broadcastRow.is_live) return true;
+  if (broadcastRow.video_id && broadcastRow.next_scheduled_time) {
+    const schedMs = new Date(broadcastRow.next_scheduled_time).getTime();
+    const threeHoursMs = 3 * 60 * 60 * 1000;
+    const now = Date.now();
+    return now >= schedMs && now <= schedMs + threeHoursMs;
+  }
+  return false;
+}
+
+// Fetch all scheduled YouTube Deshana programs
 export async function fetchScheduledPrograms() {
   let programs = [];
+  const seenIds = new Set();
+
+  const addProgram = (p) => {
+    if (!p || !p.id || p.type === 'sakachcha' || seenIds.has(p.id)) return;
+    seenIds.add(p.id);
+    programs.push({ ...p, type: 'youtube_deshana' });
+  };
 
   try {
     const { data, error } = await supabase
@@ -149,32 +163,72 @@ export async function fetchScheduledPrograms() {
       .order('scheduled_time', { ascending: true });
 
     if (!error && data && data.length > 0) {
-      programs = data;
+      data.forEach(addProgram);
     }
-  } catch (err) {
-    console.warn('Supabase scheduled_programs notice:', err);
-  }
+  } catch {}
+
+  try {
+    const { data: noticeRows } = await supabase
+      .from('notices')
+      .select('*')
+      .order('date', { ascending: false })
+      .limit(30);
+
+    if (noticeRows && Array.isArray(noticeRows)) {
+      noticeRows.forEach((row) => {
+        if (row.thumbnail && row.thumbnail.startsWith('km_prog_json:')) {
+          const decoded = decodeProgramFromQuery(row.thumbnail.replace('km_prog_json:', ''));
+          if (decoded) {
+            addProgram({ ...decoded, notice_db_id: row.id });
+          }
+        }
+      });
+    }
+  } catch {}
+
+  try {
+    const { data: lb } = await supabase
+      .from('live_broadcast')
+      .select('*')
+      .eq('id', 1)
+      .single();
+
+    if (lb && (lb.video_id || lb.next_scheduled_time)) {
+      const lbProg = {
+        id: 'km-main-live-broadcast',
+        type: 'youtube_deshana',
+        title: lb.next_title || lb.sermon_title || 'විශේෂ සජීවී ධර්ම දේශනාව',
+        speaker_name: lb.speaker_name || 'ගෞරවනීය ස්වාමීන් වහන්සේ',
+        description:
+          lb.description ||
+          'නියමිත වේලාවට ස්වයංක්‍රීයව විකාශය වන විශේෂ ධර්ම දේශනාව. WhatsApp සිහිකැඳවීම සඳහා දැන්ම ලියාපදිංචි වන්න.',
+        scheduled_time: lb.next_scheduled_time || new Date().toISOString(),
+        duration_minutes: 90,
+        youtube_url: lb.video_id ? `https://www.youtube.com/watch?v=${lb.video_id}` : '',
+        youtube_video_id: lb.video_id || '',
+        pdf_url: lb.pdf_url || '',
+        status: lb.is_live ? 'live' : 'upcoming',
+        auto_time_unlock: true,
+        created_at: lb.updated_at || new Date().toISOString(),
+      };
+      addProgram(lbProg);
+    }
+  } catch {}
 
   try {
     const local = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROGRAMS) || '[]');
     if (local.length > 0) {
-      const existingIds = new Set(programs.map((p) => p.id));
-      local.forEach((p) => {
-        if (!existingIds.has(p.id)) programs.push(p);
-      });
+      local.forEach(addProgram);
     }
-  } catch (e) {
-    console.error(e);
-  }
+  } catch {}
 
   if (programs.length === 0) {
-    programs = INITIAL_PROGRAMS;
+    INITIAL_PROGRAMS.forEach(addProgram);
     try {
       localStorage.setItem(STORAGE_KEYS.PROGRAMS, JSON.stringify(INITIAL_PROGRAMS));
     } catch {}
   }
 
-  // Sort so live first, then upcoming by scheduled_time
   return programs.sort((a, b) => {
     const aLive = isProgramUnlocked(a) ? 0 : 1;
     const bLive = isProgramUnlocked(b) ? 0 : 1;
@@ -183,48 +237,93 @@ export async function fetchScheduledPrograms() {
   });
 }
 
-// Create or update a scheduled program
+// Create or update a scheduled YouTube Deshana program AND automatically publish to NoticeBoard + LiveBroadcast
 export async function saveScheduledProgram(programData) {
-  const id = programData.id || `km-prog-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
+  const id =
+    programData.id || `km-prog-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
   const videoId = extractYouTubeId(programData.youtube_url || programData.youtube_video_id || '');
-  const roomCode =
-    programData.room_code ||
-    `Kalyanamitta_Sakachcha_${id.replace(/[^a-zA-Z0-9]/g, '_')}`;
 
   const record = {
     ...programData,
     id,
+    type: 'youtube_deshana',
     youtube_video_id: videoId,
-    room_code: roomCode,
     updated_at: new Date().toISOString(),
     created_at: programData.created_at || new Date().toISOString(),
   };
 
   try {
     await supabase.from('scheduled_programs').upsert([record]);
+  } catch {}
+
+  try {
+    const schedDateObj = record.scheduled_time ? new Date(record.scheduled_time) : new Date();
+    const dateStr = schedDateObj.toISOString().split('T')[0];
+    const timeStr = schedDateObj.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    const encodedMeta = `km_prog_json:${encodeProgramToQuery(record)}`;
+    const sharePath = `/deshana/${record.id}?p=${encodeProgramToQuery(record)}`;
+
+    const noticePayload = {
+      type: record.status === 'live' ? 'live' : 'upcoming',
+      title: record.title,
+      speaker: record.speaker_name || 'ගෞරවනීය ස්වාමීන් වහන්සේ',
+      platform: 'Kalyanamitta Scheduled YouTube',
+      description: record.description || '',
+      date: dateStr,
+      time: timeStr,
+      duration: `${record.duration_minutes || 60} mins`,
+      thumbnail: encodedMeta,
+      has_notes: Boolean(record.pdf_url),
+      link_url: sharePath,
+      link_text: 'දේශනාවට ලියාපදිංචි වන්න',
+    };
+
+    await supabase.from('notices').insert([noticePayload]);
   } catch (err) {
-    console.warn('Supabase upsert scheduled_programs notice:', err);
+    console.warn('Notice mirror notice:', err);
+  }
+
+  if (videoId) {
+    try {
+      await supabase
+        .from('live_broadcast')
+        .update({
+          is_live: record.status === 'live',
+          video_id: videoId,
+          next_scheduled_time: record.scheduled_time,
+          next_title: record.title,
+          sermon_title: record.title,
+          speaker_name: record.speaker_name || '',
+          description: record.description || '',
+          pdf_url: record.pdf_url || '',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', 1);
+    } catch (err) {
+      console.warn('Live broadcast sync notice:', err);
+    }
   }
 
   try {
-    const existing = await fetchScheduledPrograms();
-    const idx = existing.findIndex((p) => p.id === id);
+    const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.PROGRAMS) || '[]');
+    const filtered = existing.filter((p) => p.type !== 'sakachcha');
+    const idx = filtered.findIndex((p) => p.id === id);
     let updated;
     if (idx >= 0) {
-      updated = [...existing];
+      updated = [...filtered];
       updated[idx] = record;
     } else {
-      updated = [record, ...existing];
+      updated = [record, ...filtered];
     }
     localStorage.setItem(STORAGE_KEYS.PROGRAMS, JSON.stringify(updated));
-  } catch (e) {
-    console.error(e);
-  }
+  } catch {}
 
   return record;
 }
 
-// Delete a scheduled program
 export async function deleteScheduledProgram(id) {
   try {
     await supabase.from('scheduled_programs').delete().eq('id', id);
@@ -237,9 +336,17 @@ export async function deleteScheduledProgram(id) {
   } catch {}
 }
 
-// Fetch enrollments
 export async function fetchProgramEnrollments(programId = null) {
   let enrollments = [];
+  const seenKeys = new Set();
+
+  const addEnr = (e) => {
+    if (!e) return;
+    const key = e.id || `${e.program_id}_${e.whatsapp_number}`;
+    if (seenKeys.has(key)) return;
+    seenKeys.add(key);
+    enrollments.push(e);
+  };
 
   try {
     let query = supabase
@@ -249,29 +356,40 @@ export async function fetchProgramEnrollments(programId = null) {
     if (programId) query = query.eq('program_id', programId);
 
     const { data, error } = await query;
-    if (!error && data && data.length > 0) {
-      enrollments = data;
+    if (!error && data) {
+      data.forEach(addEnr);
     }
-  } catch (err) {
-    console.warn('Supabase program_enrollments notice:', err);
-  }
+  } catch {}
 
   try {
-    const local = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENROLLMENTS) || '[]');
-    if (local.length > 0) {
-      const existingIds = new Set(enrollments.map((e) => e.id));
-      local.forEach((e) => {
-        if (!existingIds.has(e.id)) enrollments.push(e);
+    const { data: leads } = await supabase
+      .from('community_leads')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (leads && Array.isArray(leads)) {
+      leads.forEach((l) => {
+        if (l.referral_source && l.referral_source.startsWith('enroll:')) {
+          const progId = l.referral_source.replace('enroll:', '');
+          addEnr({
+            id: l.id,
+            lead_db_id: l.id,
+            program_id: progId,
+            nickname: l.full_name || 'සදහම් මිතුරා',
+            whatsapp_number: l.whatsapp_number,
+            question: l.district || '',
+            reminder_sent: l.status === 'reminder_sent',
+            created_at: l.created_at,
+          });
+        }
       });
     }
   } catch {}
 
-  if (enrollments.length === 0) {
-    enrollments = INITIAL_ENROLLMENTS;
-    try {
-      localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify(INITIAL_ENROLLMENTS));
-    } catch {}
-  }
+  try {
+    const local = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENROLLMENTS) || '[]');
+    local.forEach(addEnr);
+  } catch {}
 
   if (programId) {
     return enrollments.filter((e) => e.program_id === programId);
@@ -279,7 +397,6 @@ export async function fetchProgramEnrollments(programId = null) {
   return enrollments;
 }
 
-// Enroll a user for a future session + trigger automatic WhatsApp webhook if configured
 export async function enrollInProgram({ program, nickname, whatsapp_number, question }) {
   const id = `enr-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
   const safeNickname = (nickname || '').trim() || generateAnonymousName();
@@ -295,34 +412,40 @@ export async function enrollInProgram({ program, nickname, whatsapp_number, ques
 
   try {
     await supabase.from('program_enrollments').insert([record]);
+  } catch {}
+
+  try {
+    await supabase.from('community_leads').insert([
+      {
+        full_name: safeNickname,
+        whatsapp_number: record.whatsapp_number,
+        district: record.question || 'ධර්ම දේශනා ලියාපදිංචිය',
+        age_group: 'YouTube Deshana',
+        interest: program.title,
+        referral_source: `enroll:${program.id}`,
+        status: 'pending_reminder',
+        created_at: record.created_at,
+      },
+    ]);
   } catch (err) {
-    console.warn('Supabase enroll notice:', err);
+    console.warn('Supabase community_leads mirror notice:', err);
   }
 
   try {
-    const all = await fetchProgramEnrollments();
-    const updated = [record, ...all];
-    localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify(updated));
-  } catch (e) {
-    console.error(e);
-  }
+    const all = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENROLLMENTS) || '[]');
+    localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify([record, ...all]));
+  } catch {}
 
-  // Also save question if provided
-  if (record.question) {
-    await submitAnonymousQuestion({
-      program_id: program.id,
-      nickname: safeNickname,
-      question: record.question,
-    });
-  }
+  const autoResult = await triggerAutomatedWhatsAppMessage(
+    record,
+    program,
+    'enrollment_confirm'
+  );
 
-  // Attempt automatic WhatsApp API dispatch if Admin configured a gateway
-  const autoResult = await triggerAutomatedWhatsAppMessage(record, program, 'enrollment_confirm');
-
-  return { enrollment: record, autoSent: autoResult.sent };
+  return { enrollment: record, autoSent: autoResult.sent, waUrl: autoResult.waUrl };
 }
 
-export async function markEnrollmentReminderSent(enrollmentId) {
+export async function markEnrollmentReminderSent(enrollmentId, whatsappNumber = null, programId = null) {
   try {
     await supabase
       .from('program_enrollments')
@@ -331,78 +454,51 @@ export async function markEnrollmentReminderSent(enrollmentId) {
   } catch {}
 
   try {
+    if (whatsappNumber && programId) {
+      await supabase
+        .from('community_leads')
+        .update({ status: 'reminder_sent' })
+        .eq('whatsapp_number', whatsappNumber)
+        .eq('referral_source', `enroll:${programId}`);
+    } else {
+      await supabase
+        .from('community_leads')
+        .update({ status: 'reminder_sent' })
+        .eq('id', enrollmentId);
+    }
+  } catch {}
+
+  try {
     const all = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENROLLMENTS) || '[]');
-    const updated = all.map((e) => (e.id === enrollmentId ? { ...e, reminder_sent: true } : e));
+    const updated = all.map((e) =>
+      e.id === enrollmentId ||
+      (whatsappNumber && e.whatsapp_number === whatsappNumber && e.program_id === programId)
+        ? { ...e, reminder_sent: true }
+        : e
+    );
     localStorage.setItem(STORAGE_KEYS.ENROLLMENTS, JSON.stringify(updated));
   } catch {}
 }
 
-// Anonymous Questions inside a Sakachcha session
-export async function fetchAnonymousQuestions(programId) {
-  let list = [];
-  try {
-    const { data, error } = await supabase
-      .from('sakachcha_questions')
-      .select('*')
-      .eq('program_id', programId)
-      .order('created_at', { ascending: false });
-    if (!error && data) list = data;
-  } catch {}
-
-  try {
-    const local = JSON.parse(localStorage.getItem(STORAGE_KEYS.QUESTIONS) || '[]');
-    const existingIds = new Set(list.map((q) => q.id));
-    local
-      .filter((q) => q.program_id === programId)
-      .forEach((q) => {
-        if (!existingIds.has(q.id)) list.push(q);
-      });
-  } catch {}
-
-  return list;
-}
-
-export async function submitAnonymousQuestion({ program_id, nickname, question }) {
-  const item = {
-    id: `q-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 5)}`,
-    program_id,
-    nickname: nickname || generateAnonymousName(),
-    question: question.trim(),
-    created_at: new Date().toISOString(),
-  };
-
-  try {
-    await supabase.from('sakachcha_questions').insert([item]);
-  } catch {}
-
-  try {
-    const local = JSON.parse(localStorage.getItem(STORAGE_KEYS.QUESTIONS) || '[]');
-    localStorage.setItem(STORAGE_KEYS.QUESTIONS, JSON.stringify([item, ...local]));
-  } catch {}
-
-  return item;
-}
-
-// WhatsApp Automation Config (supports Free Webhook / Green-API / UltraMsg / Meta Cloud API + Browser Direct)
 export function getWhatsAppAutomationConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.WA_CONFIG) || '{}');
     return {
-      provider: saved.provider || 'browser_direct', // 'browser_direct' | 'green_api' | 'ultramsg' | 'webhook'
+      provider: saved.provider || 'browser_direct',
+      local_bot_url: saved.local_bot_url || 'http://localhost:3001',
       webhook_url: saved.webhook_url || '',
       api_instance_id: saved.api_instance_id || '',
       api_token: saved.api_token || '',
-      admin_whatsapp: saved.admin_whatsapp || '94770000000',
       auto_send_on_enroll: saved.auto_send_on_enroll ?? true,
       auto_send_on_start: saved.auto_send_on_start ?? true,
     };
   } catch {
     return {
       provider: 'browser_direct',
+      local_bot_url: 'http://localhost:3001',
       webhook_url: '',
       api_instance_id: '',
       api_token: '',
-      admin_whatsapp: '94770000000',
       auto_send_on_enroll: true,
       auto_send_on_start: true,
     };
@@ -413,10 +509,8 @@ export function saveWhatsAppAutomationConfig(config) {
   localStorage.setItem(STORAGE_KEYS.WA_CONFIG, JSON.stringify(config));
 }
 
-// Build formatted WhatsApp messages for sessions
 export function buildSessionWhatsAppMessage(program, enrollment = null, messageType = 'reminder') {
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://kalyanamitta.lk';
-  const sessionUrl = `${origin}/sakachcha/${program.id}`;
+  const sessionUrl = getShareableSessionUrl(program);
   const dateStr = program.scheduled_time
     ? new Date(program.scheduled_time).toLocaleDateString('si-LK', {
         year: 'numeric',
@@ -431,22 +525,17 @@ export function buildSessionWhatsAppMessage(program, enrollment = null, messageT
       })
     : '';
 
-  const isSakachcha = program.type === 'sakachcha';
-  const badge = isSakachcha
-    ? '🎙️ *නිර්නාමික දහම් සාකච්ඡා හඬ මණ්ඩපය (Anonymous Dharma Sakachcha)*'
-    : '📺 *විශේෂ ධර්ම දේශනා විකාශය (Scheduled Dhamma Deshana)*';
+  const badge = '📺 *විශේෂ ධර්ම දේශනා විකාශය (Scheduled Dhamma Deshana)*';
 
   if (messageType === 'enrollment_confirm') {
     return (
       `තෙරුවන් සරණයි! 🙏 (${enrollment?.nickname || 'කල්‍යාණ මිතුර'})\n\n` +
-      `ඔබ කල්‍යාණමිත්ත වැඩසටහන සඳහා සාර්ථකව ලියාපදිංචි විය:\n\n` +
+      `ඔබ කල්‍යාණමිත්ත ධර්ම දේශනාව සඳහා සාර්ථකව ලියාපදිංචි විය:\n\n` +
       `${badge}\n` +
-      `📌 *වැඩසටහන:* ${program.title}\n` +
+      `📌 *දේශනාව:* ${program.title}\n` +
       `🧘 *මෙහෙයවීම:* ${program.speaker_name || 'කල්‍යාණමිත්ත මණ්ඩලය'}\n` +
       `📅 *දිනය සහ වේලාව:* ${dateStr} | ${timeStr}\n\n` +
-      (isSakachcha
-        ? `🔒 *100% පෞද්ගලිකත්වය සුරැකේ:* ඔබගේ දුරකථන අංකය කිසිවෙකුටත් නොපෙනෙන අතර වෙබ් අඩවිය හරහා නිර්නාමිකව සාකච්ඡාවට සම්බන්ධ විය හැක.\n\n`
-        : `⏰ නියමිත වේලාවට පහත සබැඳියෙන් දේශනාව ස්වයංක්‍රීයව විකාශය වේ.\n\n`) +
+      `⏰ නියමිත දිනයේදී සහ වේලාවට ඔබට ස්වයංක්‍රීයව සිහිකැඳවීමේ පණිවිඩයක් ලැබෙනු ඇත.\n\n` +
       `👉 *සම්බන්ධ වීමේ සබැඳිය (Direct Link):*\n${sessionUrl}\n\n` +
       `- කල්‍යාණමිත්ත ශාසනික මෙහෙවර`
     );
@@ -459,30 +548,24 @@ export function buildSessionWhatsAppMessage(program, enrollment = null, messageT
       `*${program.title}*\n` +
       `🧘 ${program.speaker_name || 'කල්‍යාණමිත්ත මණ්ඩලය'}\n` +
       `📅 ${dateStr} | ⏰ ${timeStr}\n\n` +
-      (isSakachcha
-        ? `🔒 ඔබගේ WhatsApp අංකය හෙළි නොකර (100% Anonymous Voice Call) වෙබ් අඩවිය හරහා නිර්නාමිකව සජීවී හඬ සාකච්ඡාවට එක්වන්න හෝ කලින් ලියාපදිංචි වන්න:\n\n`
-        : `📺 නියමිත වේලාවට විකාශය වන ධර්ම දේශනාවට දැන්ම ලියාපදිංචි වී WhatsApp සිහිකැඳවීම ලබාගන්න:\n\n`) +
+      `📺 නියමිත වේලාවට විකාශය වන ධර්ම දේශනාවට දැන්ම ලියාපදිංචි වී ස්වයංක්‍රීය WhatsApp සිහිකැඳවීම ලබාගන්න:\n\n` +
       `👉 ${sessionUrl}\n\n` +
       `- කල්‍යාණමිත්ත ශාසනික මෙහෙවර`
     );
   }
 
-  // Default: 'reminder' / 'live_now'
   return (
     `තෙරුවන් සරණයි ${enrollment?.nickname || 'කල්‍යාණ මිතුර'}! 🙏\n\n` +
-    `🔴 *ඔබ ලියාපදිංචි වූ වැඩසටහන දැන් ආරම්භ වීමට සූදානම්!*\n\n` +
+    `🔴 *ඔබ ලියාපදිංචි වූ ධර්ම දේශනාව දැන් ආරම්භ වී ඇත!*\n\n` +
     `${badge}\n` +
     `📌 *${program.title}*\n` +
     `🧘 ${program.speaker_name || ''}\n\n` +
-    (isSakachcha
-      ? `🔒 පහත සබැඳිය ක්ලික් කර ඔබගේ දුරකථන අංකය හෙළි නොකර නිර්නාමිකව (Anonymous Audio Call) සාකච්ඡාවට එක්වන්න:\n`
-      : `📺 පහත සබැඳිය ක්ලික් කර ධර්ම දේශනාවට දැන්ම සම්බන්ධ වන්න:\n`) +
+    `📺 පහත සබැඳිය ක්ලික් කර ධර්ම දේශනාවට දැන්ම සම්බන්ධ වන්න:\n` +
     `👉 ${sessionUrl}\n\n` +
     `- කල්‍යාණමිත්ත ශාසනික මෙහෙවර`
   );
 }
 
-// Send automated WhatsApp message via configured provider (or return direct WhatsApp URL)
 export async function triggerAutomatedWhatsAppMessage(enrollment, program, messageType = 'reminder') {
   const config = getWhatsAppAutomationConfig();
   const phone = normalizeWhatsAppPhone(enrollment?.whatsapp_number);
@@ -493,8 +576,7 @@ export async function triggerAutomatedWhatsAppMessage(enrollment, program, messa
   }
 
   try {
-    // 1. Green-API (Free developer instance available at green-api.com)
-    if (config.provider === 'green_api' && config.api_instance_id && config.api_token) {
+    if (config.api_instance_id && config.api_token && config.provider === 'green_api') {
       const url = `https://api.green-api.com/waInstance${config.api_instance_id}/sendMessage/${config.api_token}`;
       const res = await fetch(url, {
         method: 'POST',
@@ -505,13 +587,14 @@ export async function triggerAutomatedWhatsAppMessage(enrollment, program, messa
         }),
       });
       if (res.ok) {
-        await markEnrollmentReminderSent(enrollment.id);
+        if (messageType === 'reminder') {
+          await markEnrollmentReminderSent(enrollment.id, enrollment.whatsapp_number, program.id);
+        }
         return { sent: true, provider: 'green_api', message };
       }
     }
 
-    // 2. UltraMsg API
-    if (config.provider === 'ultramsg' && config.api_instance_id && config.api_token) {
+    if (config.api_instance_id && config.api_token && config.provider === 'ultramsg') {
       const url = `https://api.ultramsg.com/${config.api_instance_id}/messages/chat`;
       const res = await fetch(url, {
         method: 'POST',
@@ -523,13 +606,14 @@ export async function triggerAutomatedWhatsAppMessage(enrollment, program, messa
         }),
       });
       if (res.ok) {
-        await markEnrollmentReminderSent(enrollment.id);
+        if (messageType === 'reminder') {
+          await markEnrollmentReminderSent(enrollment.id, enrollment.whatsapp_number, program.id);
+        }
         return { sent: true, provider: 'ultramsg', message };
       }
     }
 
-    // 3. Custom Webhook (Make.com / n8n / Zapier / Custom Node Bot)
-    if (config.provider === 'webhook' && config.webhook_url) {
+    if (config.webhook_url && config.provider === 'webhook') {
       const res = await fetch(config.webhook_url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -544,7 +628,9 @@ export async function triggerAutomatedWhatsAppMessage(enrollment, program, messa
         }),
       });
       if (res.ok) {
-        await markEnrollmentReminderSent(enrollment.id);
+        if (messageType === 'reminder') {
+          await markEnrollmentReminderSent(enrollment.id, enrollment.whatsapp_number, program.id);
+        }
         return { sent: true, provider: 'webhook', message };
       }
     }
@@ -557,4 +643,55 @@ export async function triggerAutomatedWhatsAppMessage(enrollment, program, messa
     waUrl: `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(message)}`,
     message,
   };
+}
+
+let isSchedulerTickRunning = false;
+export async function runAutoSchedulerTick() {
+  if (isSchedulerTickRunning) return;
+  isSchedulerTickRunning = true;
+
+  try {
+    const [programs, enrollments] = await Promise.all([
+      fetchScheduledPrograms(),
+      fetchProgramEnrollments(),
+    ]);
+
+    const now = Date.now();
+
+    for (const prog of programs) {
+      if (!prog.scheduled_time) continue;
+      const startMs = new Date(prog.scheduled_time).getTime();
+      const diffMinutes = (startMs - now) / 60000;
+
+      if (diffMinutes <= 10 && diffMinutes >= -60) {
+        if (diffMinutes <= 0 && prog.youtube_video_id) {
+          try {
+            await supabase
+              .from('live_broadcast')
+              .update({
+                is_live: true,
+                video_id: prog.youtube_video_id,
+                sermon_title: prog.title,
+                speaker_name: prog.speaker_name || '',
+                updated_at: new Date().toISOString(),
+              })
+              .eq('id', 1)
+              .eq('is_live', false);
+          } catch {}
+        }
+
+        const pendingEnrollments = enrollments.filter(
+          (e) => e.program_id === prog.id && !e.reminder_sent
+        );
+
+        for (const enr of pendingEnrollments) {
+          await triggerAutomatedWhatsAppMessage(enr, prog, 'reminder');
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Auto-scheduler tick notice:', err);
+  } finally {
+    isSchedulerTickRunning = false;
+  }
 }

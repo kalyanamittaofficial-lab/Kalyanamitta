@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
-import { Radio, Eye, X, FileText, Clock, Download, Volume2, VolumeX, Maximize, Minimize } from 'lucide-react';
+import { Radio, Eye, X, FileText, Clock, Download, Volume2, VolumeX, Maximize, Minimize, BellRing, CheckCircle2 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { supabase } from '../utils/supabase';
+import { enrollInProgram, generateAnonymousName } from '../utils/sakachchaService';
 import YouTube from 'react-youtube';
 
 
@@ -22,9 +23,15 @@ export default function Live() {
   const [speakerName, setSpeakerName] = useState('');
   const [pdfUrl, setPdfUrl] = useState('');
   const [timeRemaining, setTimeRemaining] = useState('');
+  const [isScheduledTimeReached, setIsScheduledTimeReached] = useState(false);
   const [joined, setJoined] = useState(isWebView);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+
+  // Future Enrollment state on countdown screen
+  const [enrollPhone, setEnrollPhone] = useState('');
+  const [enrollingLive, setEnrollingLive] = useState(false);
+  const [enrolledSuccess, setEnrolledSuccess] = useState(false);
 
   // ─── Watch-Party sync state ───
   const playerRef = useRef(null);
@@ -255,16 +262,21 @@ export default function Live() {
     return () => clearInterval(interval);
   }, [isLive, playbackState, currentVideoTime, lastSyncTime]);
 
-  // ─── Countdown timer ───
+  // ─── Countdown timer & Auto Time-Based Live Trigger ───
   useEffect(() => {
-    if (isLive || !nextScheduledTime) return;
+    if (!nextScheduledTime) {
+      setIsScheduledTimeReached(false);
+      return;
+    }
 
     const update = () => {
       const distance = new Date(nextScheduledTime).getTime() - Date.now();
-      if (Number.isNaN(distance) || distance < 0) {
-        setTimeRemaining('Starting soon…');
+      if (Number.isNaN(distance) || distance <= 0) {
+        setIsScheduledTimeReached(true);
+        setTimeRemaining('දැන් ආරම්භ වේ (LIVE)…');
         return;
       }
+      setIsScheduledTimeReached(false);
       const d = Math.floor(distance / 86400000);
       const h = Math.floor((distance % 86400000) / 3600000);
       const m = Math.floor((distance % 3600000) / 60000);
@@ -276,6 +288,29 @@ export default function Live() {
     const interval = setInterval(update, 1000);
     return () => clearInterval(interval);
   }, [isLive, nextScheduledTime]);
+
+  const effectivelyLive = Boolean(liveVideoId) && (isLive || isScheduledTimeReached);
+
+  const handleLiveEnroll = async (e) => {
+    e.preventDefault();
+    if (!enrollPhone.trim()) return;
+    setEnrollingLive(true);
+    await enrollInProgram({
+      program: {
+        id: 'km-main-live-broadcast',
+        type: 'youtube_deshana',
+        title: nextTitle || sermonTitle || 'විශේෂ සජීවී ධර්ම දේශනාව',
+        speaker_name: speakerName || 'ගෞරවනීය ස්වාමීන් වහන්සේ',
+        scheduled_time: nextScheduledTime || new Date().toISOString(),
+        youtube_video_id: liveVideoId,
+      },
+      nickname: generateAnonymousName(),
+      whatsapp_number: enrollPhone.trim(),
+      question: '',
+    });
+    setEnrollingLive(false);
+    setEnrolledSuccess(true);
+  };
 
   // ─── Cinematic UI auto-hide ───
   useEffect(() => {
@@ -312,8 +347,8 @@ export default function Live() {
     }}>
 
       {/* ─── Immersive Video Layer ─── */}
-      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
-        {isLive && liveVideoId ? (
+      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: effectivelyLive ? 'none' : 'auto' }}>
+        {effectivelyLive ? (
           <YouTube
             videoId={liveVideoId.trim()}
             opts={{
@@ -338,14 +373,12 @@ export default function Live() {
                   setIsMuted(false);
                   const elapsed = (playbackState === 'playing' && lastSyncTime)
                     ? Math.floor((Date.now() - new Date(lastSyncTime).getTime()) / 1000)
+                    : (isScheduledTimeReached && nextScheduledTime)
+                    ? Math.max(0, Math.floor((Date.now() - new Date(nextScheduledTime).getTime()) / 1000))
                     : 0;
                   const targetTime = currentVideoTime + elapsed;
                   e.target.seekTo(targetTime, true);
-                  if (playbackState === 'playing') {
-                    e.target.playVideo();
-                  } else {
-                    e.target.pauseVideo();
-                  }
+                  e.target.playVideo();
                 } catch (err) {
                   console.warn('Player onReady trigger notice:', err);
                 }
@@ -359,6 +392,7 @@ export default function Live() {
             width: '100%', height: '100%', display: 'flex', flexDirection: 'column',
             alignItems: 'center', justifyContent: 'center', color: '#fff',
             background: 'radial-gradient(ellipse at center, #1a0505 0%, #000 100%)',
+            position: 'relative', zIndex: 25,
           }}>
             <Radio size={64} style={{ opacity: 0.15, marginBottom: '24px', color: '#8c1515' }} />
             <h2 style={{
@@ -369,17 +403,17 @@ export default function Live() {
               මේ මොහොතේ සජීවී විකාශයක් නොමැත
             </h2>
 
-            {nextTitle && nextScheduledTime && (
+            {(nextTitle || sermonTitle) && nextScheduledTime && (
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 style={{
-                  marginTop: '40px', display: 'flex', flexDirection: 'column',
+                  marginTop: '32px', display: 'flex', flexDirection: 'column',
                   alignItems: 'center', gap: '16px',
-                  background: 'rgba(140,21,21,0.08)', padding: '32px 48px',
+                  background: 'rgba(140,21,21,0.08)', padding: '32px 40px',
                   borderRadius: '24px', border: '1px solid rgba(140,21,21,0.2)',
                   backdropFilter: 'blur(10px)', textAlign: 'center',
-                  maxWidth: '90vw',
+                  maxWidth: '540px', width: '90vw',
                 }}
               >
                 <span style={{
@@ -393,9 +427,9 @@ export default function Live() {
                   fontFamily: 'var(--font-serif)', fontSize: 'clamp(1.2rem, 2.5vw, 1.8rem)',
                   fontWeight: 600, margin: 0, color: '#fff', textShadow: '0 2px 10px rgba(0,0,0,0.5)',
                 }}>
-                  {nextTitle}
+                  {nextTitle || sermonTitle}
                 </h3>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '6px' }}>
                   <Clock size={20} color="rgba(255,255,255,0.5)" />
                   <span style={{
                     fontSize: 'clamp(1.2rem, 3vw, 1.6rem)', fontFamily: 'monospace',
@@ -404,14 +438,70 @@ export default function Live() {
                     {timeRemaining}
                   </span>
                 </div>
+
+                {/* Future Enrollment Box for Automatic WhatsApp Reminder */}
+                <div style={{ width: '100%', marginTop: '14px', paddingTop: '18px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
+                  {!enrolledSuccess ? (
+                    <form onSubmit={handleLiveEnroll} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ fontSize: '0.85rem', color: 'rgba(255,255,255,0.8)', fontFamily: 'var(--font-sinhala)' }}>
+                        දේශනාව ආරම්භ වන විටම ස්වයංක්‍රීයව WhatsApp පණිවිඩයක් ලබාගැනීමට ලියාපදිංචි වන්න:
+                      </div>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        <input
+                          type="tel"
+                          required
+                          value={enrollPhone}
+                          onChange={(e) => setEnrollPhone(e.target.value)}
+                          placeholder="ඔබගේ WhatsApp අංකය (077XXXXXXX)"
+                          style={{
+                            flex: 1,
+                            minWidth: '200px',
+                            padding: '12px 16px',
+                            borderRadius: '12px',
+                            border: '1px solid rgba(255,255,255,0.2)',
+                            background: 'rgba(0,0,0,0.45)',
+                            color: '#fff',
+                            fontSize: '0.95rem',
+                            outline: 'none',
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          disabled={enrollingLive}
+                          style={{
+                            background: '#25d366',
+                            color: '#fff',
+                            border: 'none',
+                            padding: '12px 20px',
+                            borderRadius: '12px',
+                            fontWeight: 800,
+                            fontFamily: 'var(--font-sinhala)',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                          }}
+                        >
+                          <BellRing size={16} /> {enrollingLive ? 'සුරකිමින්...' : 'ලියාපදිංචි වන්න'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div style={{ color: '#4ade80', fontWeight: 700, fontSize: '0.92rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', fontFamily: 'var(--font-sinhala)' }}>
+                      <CheckCircle2 size={18} /> ඔබ සාර්ථකව ලියාපදිංචි විය! නියමිත දිනයේදී ඔබගේ WhatsApp වෙත ස්වයංක්‍රීයව පණිවිඩය ලැබෙනු ඇත.
+                    </div>
+                  )}
+                </div>
               </motion.div>
             )}
           </div>
         )}
       </div>
 
-      {/* ─── Click-blocker overlay (prevents user interacting with YouTube player) ─── */}
-      <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 10 }} />
+      {/* ─── Click-blocker overlay (prevents user interacting with YouTube player when live) ─── */}
+      {effectivelyLive && (
+        <div style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', zIndex: 10 }} />
+      )}
 
       {/* ─── Cinematic UI Overlay (auto-hides) ─── */}
       <AnimatePresence>
@@ -603,7 +693,7 @@ export default function Live() {
 
       {/* ─── Join Gate Overlay (shown when live, before user confirms) ─── */}
       <AnimatePresence>
-        {isLive && !joined && (
+        {effectivelyLive && !joined && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

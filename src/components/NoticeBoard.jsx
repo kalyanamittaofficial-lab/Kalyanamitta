@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, Video, Calendar, ArrowRight, MonitorPlay, ExternalLink, Clock, ChevronRight, User, Radio } from 'lucide-react';
+import { Bell, Video, Calendar, ArrowRight, MonitorPlay, ExternalLink, Clock, ChevronRight, User, Radio, BellRing } from 'lucide-react';
 import { supabase } from '../utils/supabase';
+import { isLiveBroadcastTimeActive } from '../utils/sakachchaService';
 
 // Helper to reliably format date strings into { month, day, time }
 function parseNoticeDate(dateVal, timeVal) {
@@ -104,9 +105,13 @@ export default function NoticeBoard() {
   // Determine current active or scheduled Live notice for the Featured Card
   let liveNotice;
 
-  if (liveBroadcast?.is_live) {
-    // ACTIVE LIVE STREAM
-    const liveDate = liveBroadcast.updated_at ? new Date(liveBroadcast.updated_at) : new Date();
+  if (isLiveBroadcastTimeActive(liveBroadcast)) {
+    // ACTIVE LIVE STREAM (Manual OR Scheduled Time Reached!)
+    const liveDate = liveBroadcast.next_scheduled_time
+      ? new Date(liveBroadcast.next_scheduled_time)
+      : liveBroadcast.updated_at
+      ? new Date(liveBroadcast.updated_at)
+      : new Date();
     liveNotice = {
       id: 'active-live-broadcast',
       type: 'live',
@@ -321,31 +326,54 @@ export default function NoticeBoard() {
               </p>
             </div>
 
-            <a 
-              href={liveNotice.linkUrl} 
-              target={liveNotice.linkUrl.startsWith('/live') ? '_blank' : '_self'}
-              rel="noopener noreferrer"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '12px',
-                padding: '16px 32px',
-                backgroundColor: liveNotice.isLiveNow ? '#dc2626' : 'var(--text-main)',
-                color: liveNotice.isLiveNow ? '#fff' : 'var(--bg-main)',
-                fontSize: '1rem',
-                fontWeight: '600',
-                textDecoration: 'none',
-                transition: 'all 0.3s',
-                alignSelf: 'flex-start',
-                border: `1px solid ${liveNotice.isLiveNow ? '#dc2626' : 'var(--text-main)'}`,
-                borderRadius: '8px',
-                boxShadow: liveNotice.isLiveNow ? '0 4px 20px rgba(220, 38, 38, 0.4)' : 'none',
-              }} 
-              className="primary-notice-btn"
-            >
-              {liveNotice.linkText} <ExternalLink size={18} />
-            </a>
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <a 
+                href={liveNotice.linkUrl} 
+                target={liveNotice.linkUrl.startsWith('/live') ? '_blank' : '_self'}
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '12px',
+                  padding: '16px 32px',
+                  backgroundColor: liveNotice.isLiveNow ? '#dc2626' : 'var(--text-main)',
+                  color: liveNotice.isLiveNow ? '#fff' : 'var(--bg-main)',
+                  fontSize: '1rem',
+                  fontWeight: '600',
+                  textDecoration: 'none',
+                  transition: 'all 0.3s',
+                  border: `1px solid ${liveNotice.isLiveNow ? '#dc2626' : 'var(--text-main)'}`,
+                  borderRadius: '8px',
+                  boxShadow: liveNotice.isLiveNow ? '0 4px 20px rgba(220, 38, 38, 0.4)' : 'none',
+                }} 
+                className="primary-notice-btn"
+              >
+                {liveNotice.linkText} <ExternalLink size={18} />
+              </a>
+
+              {!liveNotice.isLiveNow && (
+                <a
+                  href="/deshana"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    padding: '16px 24px',
+                    backgroundColor: '#25d366',
+                    color: '#fff',
+                    fontSize: '0.96rem',
+                    fontWeight: '700',
+                    textDecoration: 'none',
+                    borderRadius: '8px',
+                    fontFamily: 'var(--font-sinhala)',
+                  }}
+                >
+                  <BellRing size={18} /> කලින් ලියාපදිංචි වන්න (Auto WhatsApp)
+                </a>
+              )}
+            </div>
           </motion.div>
 
           {/* RIGHT: Timeline / List of other events */}

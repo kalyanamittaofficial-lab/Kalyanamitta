@@ -3,7 +3,7 @@ import { Outlet, Navigate, Link, useLocation } from 'react-router-dom';
 import { supabase } from '../../utils/supabase';
 import {
   LayoutDashboard, BellRing, Users, LogOut, Radio,
-  ChevronRight, Loader2, Menu, X, MessageCircle, Award, PhoneCall
+  ChevronRight, Loader2, Menu, X, MessageCircle, Award, Video
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -55,7 +55,7 @@ export default function AdminLayout() {
 
   const navItems = [
     { name: 'Dashboard', path: '/portal-ops', icon: <LayoutDashboard size={18} />, exact: true },
-    { name: 'දහම් සාකච්ඡා & Schedule', path: '/portal-ops/sakachcha', icon: <PhoneCall size={18} />, badge: 'NEW', color: '#25d366' },
+    { name: 'YouTube Deshana Schedule', path: '/portal-ops/sakachcha', icon: <Video size={18} />, badge: 'NEW', color: '#ef4444' },
     { name: 'පුණ්‍යානුමෝදනා Cards', path: '/portal-ops/anumodana', icon: <Award size={18} />, color: '#d4af37' },
     { name: 'WhatsApp Community', path: '/portal-ops/community', icon: <MessageCircle size={18} />, color: '#25d366' },
     { name: 'Live Broadcast', path: '/portal-ops/live', icon: <Radio size={18} />, color: '#ef4444' },

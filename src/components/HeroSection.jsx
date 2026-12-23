@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronRight, MessageCircle, Sparkles, PhoneCall } from 'lucide-react';
+import { ChevronRight, MessageCircle, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function HeroSection() {
@@ -129,40 +129,6 @@ export default function HeroSection() {
               letterSpacing: '0.5px'
             }}>
               JOIN
-            </span>
-          </button>
-
-          {/* Anonymous Dharma Sakachcha Audio Call Hub Button */}
-          <button 
-            onClick={() => navigate('/discussions')}
-            style={{
-              background: 'rgba(37, 211, 102, 0.08)',
-              color: 'var(--text-main)',
-              border: '1px solid rgba(37, 211, 102, 0.35)',
-              padding: '14px 22px',
-              borderRadius: '6px',
-              fontSize: '1.02rem',
-              fontWeight: '600',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '10px',
-              cursor: 'pointer',
-              transition: 'all 0.25s ease',
-              fontFamily: 'var(--font-sinhala)',
-            }}
-          >
-            <PhoneCall size={18} color="#16a34a" />
-            <span>නිර්නාමික දහම් සාකච්ඡා</span>
-            <span style={{
-              fontSize: '0.7rem',
-              fontWeight: '800',
-              padding: '2px 8px',
-              borderRadius: '4px',
-              background: '#16a34a',
-              color: '#fff',
-              letterSpacing: '0.5px'
-            }}>
-              ANONYMOUS CALL
             </span>
           </button>
         </div>

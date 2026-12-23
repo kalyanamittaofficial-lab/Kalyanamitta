@@ -3,7 +3,7 @@ import { useOutletContext, Link } from 'react-router-dom';
 import {
   BellRing, Users, Radio, ArrowUpRight,
   TrendingUp, Activity, Loader2, ShieldCheck,
-  Clock, Zap, Award, MessageCircle, Sparkles, PhoneCall
+  Clock, Zap, Award, MessageCircle, Sparkles, Video
 } from 'lucide-react';
 import { supabase } from '../../utils/supabase';
 
@@ -239,14 +239,14 @@ export default function AdminDashboard() {
       {/* ── Quick Access Cards ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '18px', marginBottom: '40px' }}>
         
-        {/* Featured Card 0: Anonymous Dharma Sakachcha & Scheduled YouTube Deshana */}
+        {/* Featured Card 0: Scheduled YouTube Deshana & Auto WhatsApp */}
         <QuickLink
           to="/portal-ops/sakachcha"
-          icon={<PhoneCall size={22} />}
-          title="නිර්නාමික දහම් සාකච්ඡා & YouTube Scheduler"
-          description="දුරකථන අංක හෙළි නොවන නිර්නාමික හඬ ඇමතුම් (Anonymous Voice Calls), කාලසටහන්ගත YouTube ධර්ම දේශනා, Future Enrollment සහ ස්වයංක්‍රීය WhatsApp පණිවිඩ."
-          badge="NEW · ANONYMOUS CALLS"
-          color="#25d366"
+          icon={<Video size={22} />}
+          title="YouTube ධර්ම දේශනා Scheduler"
+          description="කාලසටහන්ගත YouTube ධර්ම දේශනා සැලසුම් කිරීම, Future Enrollment සහ ස්වයංක්‍රීය WhatsApp සිහිකැඳවීම්."
+          badge="AUTO SCHEDULE"
+          color="#ef4444"
           featured={true}
         />
 

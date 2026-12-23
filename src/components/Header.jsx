@@ -28,7 +28,7 @@ const allNavItems = [
           { name: 'වැඩසටහන් හා දිනදසුන', path: '/notices' },
           { name: 'දහම් දේශනා', path: '/sermons' },
           { name: 'භාවනා මඟපෙන්වීම්', path: '/meditation' },
-          { name: 'දහම් සාකච්ඡා (Anonymous Call)', path: '/discussions' }
+          { name: 'දහම් සාකච්ඡා', path: '/discussions', isPlaceholder: true }
         ]
       },
       {

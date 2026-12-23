@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { supabase } from './utils/supabase';
+import { runAutoSchedulerTick } from './utils/sakachchaService';
 import Layout from './components/Layout';
 import Home from './pages/Home';
 import Live from './pages/Live';
@@ -74,6 +75,11 @@ function App() {
       document.documentElement.setAttribute('data-theme', 'light');
       localStorage.setItem('theme', 'light');
     }
+    runAutoSchedulerTick();
+    const schedulerTimer = setInterval(() => runAutoSchedulerTick(), 20000);
+    return () => clearInterval(schedulerTimer);
+    if (false) {
+    }
   }, []);
 
   return (
@@ -139,9 +145,9 @@ function App() {
           {/* Under Development / Coming Soon Pages */}
           <Route path="layman" element={<ComingSoon />} />
           <Route path="wellness" element={<ComingSoon />} />
-          <Route path="discussions" element={<DharmaSakachchaHub />} />
-          <Route path="sakachcha" element={<DharmaSakachchaHub />} />
-          <Route path="sakachcha/:programId" element={<DharmaSakachchaHub />} />
+          <Route path="discussions" element={<ComingSoon />} />
+          <Route path="deshana" element={<DharmaSakachchaHub />} />
+          <Route path="deshana/:programId" element={<DharmaSakachchaHub />} />
           <Route path="pali" element={<ComingSoon />} />
           <Route path="sutta" element={<ComingSoon />} />
           <Route path="pdf-books" element={<ComingSoon />} />

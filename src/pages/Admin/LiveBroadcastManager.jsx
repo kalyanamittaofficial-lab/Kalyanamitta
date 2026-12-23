@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../utils/supabase';
-import { Radio, Save, Clock, Video, User, FileText, AlignLeft, CheckCircle, AlertCircle, Loader2, Eye, ExternalLink, Copy, Play, Pause, PhoneCall } from 'lucide-react';
+import { extractYouTubeId, saveScheduledProgram } from '../../utils/sakachchaService';
+import { Radio, Save, Clock, Video, User, FileText, AlignLeft, CheckCircle, AlertCircle, Loader2, Eye, ExternalLink, Copy, Play, Pause } from 'lucide-react';
 import YouTube from 'react-youtube';
 
 const INITIAL_DATA = {
@@ -165,14 +166,15 @@ export default function LiveBroadcastManager() {
   }, []);
 
   const handleSave = async () => {
-    const normalizedVideoId = data.video_id.trim();
+    const normalizedVideoId = extractYouTubeId(data.video_id);
     const isValidVideoId = normalizedVideoId === '' || /^[A-Za-z0-9_-]{11}$/.test(normalizedVideoId);
 
     if (!isValidVideoId) {
-      showToast('error', 'Please enter a valid 11-character YouTube video ID, or leave it empty.');
+      showToast('error', 'Please enter a valid YouTube link or 11-character video ID.');
       return;
     }
 
+    setData((prev) => ({ ...prev, video_id: normalizedVideoId }));
     setSaving(true);
     const isoDate = data.next_scheduled_time ? new Date(data.next_scheduled_time).toISOString() : null;
 
@@ -181,8 +183,8 @@ export default function LiveBroadcastManager() {
       .update({
         video_id: normalizedVideoId,
         next_scheduled_time: isoDate,
-        next_title: data.next_title.trim(),
-        sermon_title: data.sermon_title.trim(),
+        next_title: (data.next_title || data.sermon_title).trim(),
+        sermon_title: (data.sermon_title || data.next_title).trim(),
         speaker_name: data.speaker_name.trim(),
         description: data.description.trim(),
         pdf_url: data.pdf_url.trim(),
@@ -190,11 +192,30 @@ export default function LiveBroadcastManager() {
       })
       .eq('id', 1);
 
+    // Automatically publish scheduled YouTube Deshana to Website NoticeBoard & Enrollment Hub
+    if (normalizedVideoId || isoDate) {
+      await saveScheduledProgram({
+        id: 'km-main-live-broadcast',
+        type: 'youtube_deshana',
+        call_mode: 'group',
+        title: (data.next_title || data.sermon_title || 'විශේෂ සජීවී ධර්ම දේශනාව').trim(),
+        speaker_name: (data.speaker_name || 'ගෞරවනීය ස්වාමීන් වහන්සේ').trim(),
+        description: data.description.trim(),
+        scheduled_time: isoDate || new Date().toISOString(),
+        duration_minutes: 90,
+        youtube_url: normalizedVideoId ? `https://www.youtube.com/watch?v=${normalizedVideoId}` : '',
+        youtube_video_id: normalizedVideoId,
+        pdf_url: data.pdf_url.trim(),
+        status: data.is_live ? 'live' : 'upcoming',
+        auto_time_unlock: true,
+      });
+    }
+
     setSaving(false);
     if (error) {
       showToast('error', `Failed to save: ${error.message}`);
     } else {
-      showToast('success', 'Broadcast settings saved successfully!');
+      showToast('success', 'Scheduled & automatically published to Website NoticeBoard and Enrollment Hub!');
     }
   };
 
@@ -312,12 +333,12 @@ export default function LiveBroadcastManager() {
             to="/portal-ops/sakachcha"
             style={{
               display: 'flex', alignItems: 'center', gap: '8px',
-              background: 'rgba(37, 211, 102, 0.18)', border: '1px solid rgba(37, 211, 102, 0.4)',
-              color: '#25d366', padding: '10px 16px', borderRadius: '10px',
+              background: 'rgba(239, 68, 68, 0.16)', border: '1px solid rgba(239, 68, 68, 0.35)',
+              color: '#f87171', padding: '10px 16px', borderRadius: '10px',
               fontSize: '0.88rem', fontWeight: 700, textDecoration: 'none',
             }}
           >
-            <PhoneCall size={16} /> නිර්නාමික දහම් සාකච්ඡා & YouTube Scheduler
+            <Video size={16} /> YouTube Deshana Scheduler
           </Link>
 
           <button
@@ -407,14 +428,14 @@ export default function LiveBroadcastManager() {
             <h3 style={{ margin: '0 0 4px 0', fontSize: '1.05rem', color: 'var(--text-main)', fontWeight: 700 }}>📺 Video Settings</h3>
 
             <InputField
-              label="YouTube Video ID"
+              label="YouTube Link or Video ID"
               icon={<Video size={16} color="var(--text-muted)" />}
-              hint={<>Extract from the YouTube URL. e.g., youtube.com/watch?v=<strong style={{ color: 'var(--text-main)' }}>jfKfPfyJRdk</strong>. Leave empty if not set yet.</>}
+              hint={<>Paste any full YouTube URL (e.g., <strong style={{ color: 'var(--text-main)' }}>https://www.youtube.com/watch?v=jfKfPfyJRdk</strong>) or 11-character Video ID.</>}
             >
               <TextInput
                 value={data.video_id}
                 onChange={set('video_id')}
-                placeholder="e.g., jfKfPfyJRdk"
+                placeholder="e.g., https://www.youtube.com/watch?v=jfKfPfyJRdk"
               />
             </InputField>
 

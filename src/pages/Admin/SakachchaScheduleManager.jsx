@@ -1,29 +1,16 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  PhoneCall,
   Video,
   Calendar,
-  Clock,
-  Plus,
   Trash2,
-  Share2,
   Copy,
   Check,
   ExternalLink,
   MessageCircle,
   Users,
-  Radio,
   Settings,
   Send,
-  Sparkles,
   FileSpreadsheet,
-  Play,
-  Square,
-  HelpCircle,
-  ShieldCheck,
-  BellRing,
-  CheckCircle2,
-  RefreshCw,
 } from 'lucide-react';
 import { supabase } from '../../utils/supabase';
 import {
@@ -38,6 +25,7 @@ import {
   getWhatsAppAutomationConfig,
   saveWhatsAppAutomationConfig,
   extractYouTubeId,
+  getShareableSessionUrl,
 } from '../../utils/sakachchaService';
 
 export default function SakachchaScheduleManager() {
@@ -51,14 +39,11 @@ export default function SakachchaScheduleManager() {
   const [toast, setToast] = useState(null);
   const [dispatchingAll, setDispatchingAll] = useState(false);
 
-  // WhatsApp Automation Config
   const [waConfig, setWaConfig] = useState(() => getWhatsAppAutomationConfig());
 
-  // New / Edit Program Form
   const [formData, setFormData] = useState({
     id: '',
-    type: 'sakachcha', // 'sakachcha' | 'youtube_deshana'
-    call_mode: 'group', // 'group' | 'one_on_one'
+    type: 'youtube_deshana',
     title: '',
     speaker_name: '',
     description: '',
@@ -66,7 +51,7 @@ export default function SakachchaScheduleManager() {
     duration_minutes: 60,
     youtube_url: '',
     pdf_url: '',
-    status: 'upcoming', // 'upcoming' | 'live' | 'completed'
+    status: 'upcoming',
     auto_time_unlock: true,
   });
 
@@ -90,8 +75,6 @@ export default function SakachchaScheduleManager() {
     setLoading(false);
   };
 
-  // Automatic Time-Based Watcher: checks every 30s if any scheduled program has reached its start time
-  // and automatically dispatches WhatsApp messages if auto_send_on_start is enabled
   useEffect(() => {
     const interval = setInterval(async () => {
       if (!waConfig.auto_send_on_start) return;
@@ -102,7 +85,6 @@ export default function SakachchaScheduleManager() {
         const startMs = new Date(prog.scheduled_time).getTime();
         const diffMinutes = (startMs - now) / 60000;
 
-        // If session is starting within 15 minutes or just started
         if (diffMinutes <= 15 && diffMinutes >= -60) {
           const pending = enrollments.filter(
             (e) => e.program_id === prog.id && !e.reminder_sent
@@ -124,7 +106,7 @@ export default function SakachchaScheduleManager() {
     return () => clearInterval(interval);
   }, [programs, enrollments, waConfig]);
 
-  const handleOpenCreate = (type = 'sakachcha') => {
+  const handleOpenCreate = () => {
     const defaultDate = new Date(Date.now() + 1000 * 60 * 60 * 2);
     const localIso = new Date(defaultDate.getTime() - defaultDate.getTimezoneOffset() * 60000)
       .toISOString()
@@ -132,12 +114,8 @@ export default function SakachchaScheduleManager() {
 
     setFormData({
       id: '',
-      type,
-      call_mode: 'group',
-      title:
-        type === 'sakachcha'
-          ? 'සතිපට්ඨාන භාවනා සහ දහම් ගැටලු නිර්නාමික හඬ සාකච්ඡාව'
-          : 'විශේෂ කාලසටහන්ගත ධර්ම දේශනාව',
+      type: 'youtube_deshana',
+      title: 'විශේෂ කාලසටහන්ගත ධර්ම දේශනාව',
       speaker_name: 'පූජ්‍ය කල්‍යාණමිත්ත ස්වාමීන් වහන්සේ',
       description: '',
       scheduled_time: localIso,
@@ -153,11 +131,11 @@ export default function SakachchaScheduleManager() {
   const handleSaveProgram = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) {
-      showToast('කරුණාකර වැඩසටහනේ නම ඇතුළත් කරන්න.', 'error');
+      showToast('කරුණාකර දේශනාවේ මාතෘකාව ඇතුළත් කරන්න.', 'error');
       return;
     }
 
-    if (formData.type === 'youtube_deshana' && !extractYouTubeId(formData.youtube_url)) {
+    if (!extractYouTubeId(formData.youtube_url)) {
       showToast('කරුණාකර නිවැරදි YouTube වීඩියෝ සබැඳියක් (Link හෝ ID) ඇතුළත් කරන්න.', 'error');
       return;
     }
@@ -168,12 +146,13 @@ export default function SakachchaScheduleManager() {
 
     await saveScheduledProgram({
       ...formData,
+      type: 'youtube_deshana',
       scheduled_time: scheduledIso,
     });
 
     setShowCreateModal(false);
     await loadAll();
-    showToast('වැඩසටහන සාර්ථකව සුරකින ලදී!');
+    showToast('ධර්ම දේශනාව සාර්ථකව කාලසටහන්ගත කර වෙබ් අඩවියට එක් කරන ලදී!');
   };
 
   const handleToggleProgramLive = async (prog) => {
@@ -183,8 +162,7 @@ export default function SakachchaScheduleManager() {
       status: nextStatus,
     });
 
-    // If turning LIVE and it's a YouTube Deshana, also sync with main live_broadcast table if desired
-    if (nextStatus === 'live' && prog.type === 'youtube_deshana' && prog.youtube_video_id) {
+    if (nextStatus === 'live' && prog.youtube_video_id) {
       try {
         await supabase
           .from('live_broadcast')
@@ -203,8 +181,8 @@ export default function SakachchaScheduleManager() {
     await loadAll();
     showToast(
       nextStatus === 'live'
-        ? '🔴 වැඩසටහන දැන් සජීවීව (LIVE) විවෘත කරන ලදී!'
-        : 'වැඩසටහන නැවත කාලසටහන්ගත තත්ත්වයට පත් කරන ලදී.'
+        ? '🔴 ධර්ම දේශනාව දැන් සජීවීව (LIVE) විවෘත කරන ලදී!'
+        : 'ධර්ම දේශනාව නැවත කාලසටහන්ගත තත්ත්වයට පත් කරන ලදී.'
     );
   };
 
@@ -215,10 +193,10 @@ export default function SakachchaScheduleManager() {
     showToast('වැඩසටහන ඉවත් කරන ලදී.');
   };
 
-  const handleCopyLink = (id) => {
-    const url = `${window.location.origin}/sakachcha/${id}`;
+  const handleCopyLink = (prog) => {
+    const url = getShareableSessionUrl(prog);
     navigator.clipboard.writeText(url);
-    setCopiedId(id);
+    setCopiedId(prog.id);
     setTimeout(() => setCopiedId(null), 2500);
     showToast('සබැඳිය පිටපත් කරගන්නා ලදී (Link Copied)!');
   };
@@ -237,7 +215,7 @@ export default function SakachchaScheduleManager() {
       showToast(`${enr.nickname} වෙත ස්වයංක්‍රීයව WhatsApp පණිවිඩය යවන ලදී!`);
     } else if (res.waUrl) {
       window.open(res.waUrl, '_blank');
-      await markEnrollmentReminderSent(enr.id);
+      await markEnrollmentReminderSent(enr.id, enr.whatsapp_number, enr.program_id);
     }
     await loadAll();
   };
@@ -262,9 +240,8 @@ export default function SakachchaScheduleManager() {
       if (res.sent) {
         sentViaApi++;
       } else if (res.waUrl && sentViaApi === 0) {
-        // Open first unsent in WhatsApp Web/App if using browser_direct mode
         window.open(res.waUrl, '_blank');
-        await markEnrollmentReminderSent(enr.id);
+        await markEnrollmentReminderSent(enr.id, enr.whatsapp_number, enr.program_id);
         break;
       }
     }
@@ -287,7 +264,7 @@ export default function SakachchaScheduleManager() {
     const headers = [
       'ID',
       'Program Title',
-      'Anonymous Nickname',
+      'Name',
       'WhatsApp Number',
       'Submitted Question',
       'Reminder Sent',
@@ -312,7 +289,7 @@ export default function SakachchaScheduleManager() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `Kalyanamitta_Sakachcha_Enrollments_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `Kalyanamitta_Deshana_Enrollments_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -324,7 +301,6 @@ export default function SakachchaScheduleManager() {
 
   return (
     <div style={{ maxWidth: '1240px', margin: '0 auto', color: '#fff', fontFamily: 'var(--font-sinhala)' }}>
-      {/* Toast */}
       {toast && (
         <div
           style={{
@@ -361,9 +337,9 @@ export default function SakachchaScheduleManager() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: '8px',
-              background: 'rgba(37, 211, 102, 0.12)',
-              color: '#25d366',
-              border: '1px solid rgba(37, 211, 102, 0.3)',
+              background: 'rgba(239, 68, 68, 0.12)',
+              color: '#ef4444',
+              border: '1px solid rgba(239, 68, 68, 0.3)',
               padding: '4px 12px',
               borderRadius: '20px',
               fontSize: '0.75rem',
@@ -372,56 +348,34 @@ export default function SakachchaScheduleManager() {
               marginBottom: '8px',
             }}
           >
-            <PhoneCall size={14} /> Anonymous Dharma Sakachcha & Scheduled YouTube Hub
+            <Video size={14} /> Scheduled YouTube Dhamma Deshana & Auto WhatsApp
           </div>
           <h1 style={{ fontSize: 'clamp(1.6rem, 3vw, 2.2rem)', fontWeight: 800, margin: '0 0 6px 0' }}>
-            නිර්නාමික දහම් සාකච්ඡා සහ කාලසටහන්ගත ධර්ම දේශනා කළමනාකරණය
+            කාලසටහන්ගත YouTube ධර්ම දේශනා කළමනාකරණය
           </h1>
           <p style={{ color: '#888', margin: 0, fontSize: '0.92rem' }}>
-            දුරකථන අංක හෙළි නොවන නිර්නාමික හඬ ඇමතුම් (Option 1), කාලසටහන්ගත YouTube දේශනා සහ ස්වයංක්‍රීය WhatsApp පණිවිඩ මෙතැනින් පාලනය කරන්න.
+            YouTube ධර්ම දේශනා කාලසටහන්ගත කිරීම, Future Enrollment කළමනාකරණය සහ ස්වයංක්‍රීය WhatsApp සිහිකැඳවීම් මෙතැනින් පාලනය කරන්න.
           </p>
         </div>
 
-        {/* Action Buttons */}
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => handleOpenCreate('sakachcha')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: '#25d366',
-              color: '#fff',
-              border: 'none',
-              padding: '12px 18px',
-              borderRadius: '12px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              fontSize: '0.9rem',
-            }}
-          >
-            <PhoneCall size={17} /> + නව නිර්නාමික දහම් සාකච්ඡාවක්
-          </button>
-
-          <button
-            onClick={() => handleOpenCreate('youtube_deshana')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '8px',
-              background: '#c0392b',
-              color: '#fff',
-              border: 'none',
-              padding: '12px 18px',
-              borderRadius: '12px',
-              fontWeight: 800,
-              cursor: 'pointer',
-              fontSize: '0.9rem',
-            }}
-          >
-            <Video size={17} /> + YouTube ධර්ම දේශනාවක් කාලසටහන්ගත කරන්න
-          </button>
-        </div>
+        <button
+          onClick={handleOpenCreate}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: '#c0392b',
+            color: '#fff',
+            border: 'none',
+            padding: '12px 18px',
+            borderRadius: '12px',
+            fontWeight: 800,
+            cursor: 'pointer',
+            fontSize: '0.9rem',
+          }}
+        >
+          <Video size={17} /> + YouTube ධර්ම දේශනාවක් කාලසටහන්ගත කරන්න
+        </button>
       </div>
 
       {/* Navigation Tabs */}
@@ -441,10 +395,10 @@ export default function SakachchaScheduleManager() {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '8px',
-            background: activeView === 'programs' ? 'rgba(37, 211, 102, 0.18)' : '#18181b',
-            color: activeView === 'programs' ? '#25d366' : '#999',
+            background: activeView === 'programs' ? 'rgba(239, 68, 68, 0.18)' : '#18181b',
+            color: activeView === 'programs' ? '#f87171' : '#999',
             border: `1px solid ${
-              activeView === 'programs' ? 'rgba(37, 211, 102, 0.4)' : 'rgba(255,255,255,0.06)'
+              activeView === 'programs' ? 'rgba(239, 68, 68, 0.4)' : 'rgba(255,255,255,0.06)'
             }`,
             padding: '10px 18px',
             borderRadius: '10px',
@@ -452,7 +406,7 @@ export default function SakachchaScheduleManager() {
             cursor: 'pointer',
           }}
         >
-          <Calendar size={17} /> කාලසටහන්ගත සාකච්ඡා සහ දේශනා ({programs.length})
+          <Calendar size={17} /> කාලසටහන්ගත ධර්ම දේශනා ({programs.length})
         </button>
 
         <button
@@ -496,7 +450,7 @@ export default function SakachchaScheduleManager() {
         </button>
 
         <a
-          href="/discussions"
+          href="/deshana"
           target="_blank"
           rel="noopener noreferrer"
           style={{
@@ -513,16 +467,15 @@ export default function SakachchaScheduleManager() {
             fontWeight: 600,
           }}
         >
-          <ExternalLink size={15} /> පරිශීලක පිටුව බලන්න (/discussions)
+          <ExternalLink size={15} /> පරිශීලක පිටුව බලන්න (/deshana)
         </a>
       </div>
 
-      {/* ─── TAB 1: SCHEDULED PROGRAMS ─── */}
+      {/* TAB 1: SCHEDULED PROGRAMS */}
       {activeView === 'programs' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: '20px' }}>
           {programs.map((prog) => {
             const unlocked = isProgramUnlocked(prog);
-            const isSakachcha = prog.type === 'sakachcha';
             const progEnrollments = enrollments.filter((e) => e.program_id === prog.id);
 
             return (
@@ -531,7 +484,7 @@ export default function SakachchaScheduleManager() {
                 style={{
                   background: '#18181b',
                   border: `1px solid ${
-                    unlocked ? 'rgba(37, 211, 102, 0.4)' : 'rgba(255,255,255,0.08)'
+                    unlocked ? 'rgba(239, 68, 68, 0.4)' : 'rgba(255,255,255,0.08)'
                   }`,
                   borderRadius: '18px',
                   padding: '22px',
@@ -548,24 +501,15 @@ export default function SakachchaScheduleManager() {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '6px',
-                        background: isSakachcha ? 'rgba(37, 211, 102, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                        color: isSakachcha ? '#25d366' : '#ef4444',
+                        background: 'rgba(239, 68, 68, 0.12)',
+                        color: '#ef4444',
                         padding: '4px 10px',
                         borderRadius: '14px',
                         fontSize: '0.75rem',
                         fontWeight: 800,
                       }}
                     >
-                      {isSakachcha ? (
-                        <>
-                          <PhoneCall size={13} />{' '}
-                          {prog.call_mode === 'one_on_one' ? '1-on-1 නිර්නාමික ඇමතුම' : 'සමූහ නිර්නාමික ඇමතුම'}
-                        </>
-                      ) : (
-                        <>
-                          <Video size={13} /> YouTube ධර්ම දේශනාව
-                        </>
-                      )}
+                      <Video size={13} /> YouTube ධර්ම දේශනාව
                     </span>
 
                     <button
@@ -622,7 +566,6 @@ export default function SakachchaScheduleManager() {
                   </div>
                 </div>
 
-                {/* Action Bar */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <button
@@ -646,7 +589,7 @@ export default function SakachchaScheduleManager() {
                     </button>
 
                     <button
-                      onClick={() => handleCopyLink(prog.id)}
+                      onClick={() => handleCopyLink(prog)}
                       style={{
                         background: 'rgba(255,255,255,0.08)',
                         color: '#fff',
@@ -689,7 +632,7 @@ export default function SakachchaScheduleManager() {
                     </button>
 
                     <a
-                      href={`/sakachcha/${prog.id}`}
+                      href={`/deshana/${prog.id}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{
@@ -701,7 +644,7 @@ export default function SakachchaScheduleManager() {
                         alignItems: 'center',
                         textDecoration: 'none',
                       }}
-                      title="මණ්ඩපය විවෘත කරන්න"
+                      title="දේශනා පිටුව විවෘත කරන්න"
                     >
                       <ExternalLink size={15} />
                     </a>
@@ -728,7 +671,7 @@ export default function SakachchaScheduleManager() {
         </div>
       )}
 
-      {/* ─── TAB 2: FUTURE ENROLLMENTS & WHATSAPP DISPATCH ─── */}
+      {/* TAB 2: FUTURE ENROLLMENTS & WHATSAPP DISPATCH */}
       {activeView === 'enrollments' && (
         <div
           style={{
@@ -749,7 +692,7 @@ export default function SakachchaScheduleManager() {
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-              <span style={{ fontSize: '0.88rem', color: '#aaa' }}>වැඩසටහන තෝරන්න:</span>
+              <span style={{ fontSize: '0.88rem', color: '#aaa' }}>දේශනාව තෝරන්න:</span>
               <select
                 value={selectedProgramFilter}
                 onChange={(e) => setSelectedProgramFilter(e.target.value)}
@@ -762,7 +705,7 @@ export default function SakachchaScheduleManager() {
                   fontSize: '0.88rem',
                 }}
               >
-                <option value="all">සියලුම වැඩසටහන් (All Programs)</option>
+                <option value="all">සියලුම දේශනා (All Programs)</option>
                 {programs.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.title}
@@ -814,9 +757,9 @@ export default function SakachchaScheduleManager() {
           <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem', textAlign: 'left' }}>
             <thead>
               <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', color: '#888' }}>
-                <th style={{ padding: '12px' }}>නිර්නාමික නාමය</th>
+                <th style={{ padding: '12px' }}>නම</th>
                 <th style={{ padding: '12px' }}>WhatsApp අංකය</th>
-                <th style={{ padding: '12px' }}>වැඩසටහන</th>
+                <th style={{ padding: '12px' }}>දේශනාව</th>
                 <th style={{ padding: '12px' }}>දහම් ගැටලුව</th>
                 <th style={{ padding: '12px' }}>තත්ත්වය</th>
                 <th style={{ padding: '12px', textAlign: 'right' }}>WhatsApp යවන්න</th>
@@ -827,8 +770,8 @@ export default function SakachchaScheduleManager() {
                 const prog = programs.find((p) => p.id === enr.program_id);
                 return (
                   <tr key={enr.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                    <td style={{ padding: '12px', fontWeight: 700, color: '#25d366' }}>
-                      🛡️ {enr.nickname}
+                    <td style={{ padding: '12px', fontWeight: 700, color: '#fff' }}>
+                      {enr.nickname}
                     </td>
                     <td style={{ padding: '12px', fontFamily: 'monospace' }}>{enr.whatsapp_number}</td>
                     <td style={{ padding: '12px', color: '#ccc' }}>{prog?.title || enr.program_id}</td>
@@ -874,7 +817,7 @@ export default function SakachchaScheduleManager() {
         </div>
       )}
 
-      {/* ─── TAB 3: AUTOMATED WHATSAPP GATEWAY SETTINGS ─── */}
+      {/* TAB 3: AUTOMATED WHATSAPP GATEWAY SETTINGS */}
       {activeView === 'automation' && (
         <div
           style={{
@@ -1012,7 +955,7 @@ export default function SakachchaScheduleManager() {
         </div>
       )}
 
-      {/* ─── CREATE / SCHEDULE MODAL ─── */}
+      {/* CREATE / SCHEDULE MODAL */}
       {showCreateModal && (
         <div
           style={{
@@ -1039,84 +982,35 @@ export default function SakachchaScheduleManager() {
             }}
           >
             <h3 style={{ margin: '0 0 18px 0', fontSize: '1.35rem' }}>
-              {formData.type === 'sakachcha'
-                ? '🎙️ නව නිර්නාමික දහම් සාකච්ඡාවක් කාලසටහන්ගත කරන්න'
-                : '📺 නව YouTube ධර්ම දේශනාවක් කාලසටහන්ගත කරන්න'}
+              📺 නව YouTube ධර්ම දේශනාවක් කාලසටහන්ගත කරන්න
             </h3>
 
             <form onSubmit={handleSaveProgram} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.84rem', color: '#aaa', marginBottom: '6px' }}>
-                  වැඩසටහන් වර්ගය (Program Type)
+                  YouTube වීඩියෝ සබැඳිය හෝ Video ID *
                 </label>
-                <select
-                  value={formData.type}
-                  onChange={(e) => setFormData({ ...formData, type: e.target.value })}
+                <input
+                  type="text"
+                  required
+                  value={formData.youtube_url}
+                  onChange={(e) => setFormData({ ...formData, youtube_url: e.target.value })}
+                  placeholder="https://www.youtube.com/watch?v=... හෝ jfKfPfyJRdk"
                   style={{
                     width: '100%',
                     background: '#0d0d0f',
                     color: '#fff',
                     border: '1px solid rgba(255,255,255,0.15)',
                     borderRadius: '10px',
-                    padding: '11px',
+                    padding: '11px 14px',
+                    boxSizing: 'border-box',
                   }}
-                >
-                  <option value="sakachcha">
-                    🎙️ නිර්නාමික දහම් සාකච්ඡාව (Anonymous Voice Call inside Website)
-                  </option>
-                  <option value="youtube_deshana">
-                    📺 කාලසටහන්ගත YouTube ධර්ම දේශනාව (Time-Based YouTube Deshana)
-                  </option>
-                </select>
+                />
               </div>
-
-              {formData.type === 'sakachcha' ? (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.84rem', color: '#aaa', marginBottom: '6px' }}>
-                    ඇමතුම් ආකාරය (Call Mode)
-                  </label>
-                  <select
-                    value={formData.call_mode}
-                    onChange={(e) => setFormData({ ...formData, call_mode: e.target.value })}
-                    style={{
-                      width: '100%',
-                      background: '#0d0d0f',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      borderRadius: '10px',
-                      padding: '11px',
-                    }}
-                  >
-                    <option value="group">සමූහ දහම් සාකච්ඡාව (Group Anonymous Audio Call)</option>
-                    <option value="one_on_one">1-on-1 පෞද්ගලික උපදේශන ඇමතුම (1-on-1 Private Call)</option>
-                  </select>
-                </div>
-              ) : (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.84rem', color: '#aaa', marginBottom: '6px' }}>
-                    YouTube වීඩියෝ සබැඳිය හෝ Video ID *
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.youtube_url}
-                    onChange={(e) => setFormData({ ...formData, youtube_url: e.target.value })}
-                    placeholder="https://www.youtube.com/watch?v=... හෝ jfKfPfyJRdk"
-                    style={{
-                      width: '100%',
-                      background: '#0d0d0f',
-                      color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.15)',
-                      borderRadius: '10px',
-                      padding: '11px 14px',
-                      boxSizing: 'border-box',
-                    }}
-                  />
-                </div>
-              )}
 
               <div>
                 <label style={{ display: 'block', fontSize: '0.84rem', color: '#aaa', marginBottom: '6px' }}>
-                  වැඩසටහනේ තේමාව / මාතෘකාව *
+                  දේශනාවේ තේමාව / මාතෘකාව *
                 </label>
                 <input
                   type="text"
@@ -1240,7 +1134,7 @@ export default function SakachchaScheduleManager() {
                   type="submit"
                   style={{
                     flex: 2,
-                    background: '#25d366',
+                    background: '#c0392b',
                     color: '#fff',
                     border: 'none',
                     padding: '12px',
